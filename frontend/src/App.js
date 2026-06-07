@@ -23,6 +23,8 @@ import MultiObjectiveOptimizePage from './pages/MultiObjectiveOptimizePage';
 import ShiftLogDigestPage from './pages/ShiftLogDigestPage';
 import CustomViewsPage from './pages/CustomViewsPage';
 import ReticlePodQueuePage from './pages/ReticlePodQueuePage';
+import MissingFeaturesHub from './pages/MissingFeaturesHub';
+import ProductionReadiness from './pages/ProductionReadiness';
 
 // === Batch 07 Gaps & Frontend Mounts ===
 import CfYieldPredictionByProcessParameters from './pages/CfYieldPredictionByProcessParameters';
@@ -104,6 +106,8 @@ function App() {
           <Route path='/gap-no-alertingnotifications-system' element={<GapNoAlertingnotificationsSystem />} />
           <Route path='/gap-limited-auditrbac-for-sensitive-recipe-data' element={<GapLimitedAuditrbacForSensitiveRecipeData />} />
           // === End Batch 07 ===
+              <Route path="/missing-features" element={<PrivateRoute><MissingFeaturesHub /></PrivateRoute>} />
+              <Route path="/production-readiness" element={<PrivateRoute><ProductionReadiness /></PrivateRoute>} />
       </Routes>
     </div>
   );
