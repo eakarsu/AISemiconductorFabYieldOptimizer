@@ -2,6 +2,7 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const pool = require('../config/database');
 const { initializeDatabase } = require('../config/schema');
 
@@ -15,6 +16,13 @@ async function seed() {
     console.log('Clearing existing data...');
     await client.query(`
       TRUNCATE TABLE
+        role_permissions,
+        approval_queue,
+        model_registry,
+        integration_connectors,
+        ai_jobs,
+        notifications,
+        audit_trail,
         spc_alerts,
         maintenance_schedules,
         quality_metrics,
@@ -426,7 +434,210 @@ async function seed() {
       );
     }
 
-    console.log('Seeding complete! All 13 tables populated successfully.');
+    // ---------------------------------------------------------------
+    // 14. Production Audit Trail (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding audit_trail...');
+    const auditEvents = [
+      'recipe_update', 'ai_run', 'lot_hold', 'spc_acknowledge', 'tool_status_change',
+      'permission_change', 'export_generated', 'model_approved', 'connector_sync',
+      'notification_sent', 'quality_override', 'war_room_created', 'maintenance_closed',
+      'reticle_reassigned', 'facility_capacity_update'
+    ];
+    let previousAuditHash = 'GENESIS';
+    for (let i = 0; i < 15; i += 1) {
+      const beforeState = { status: i % 2 === 0 ? 'pending' : 'active', revision: i };
+      const afterState = { status: i % 3 === 0 ? 'approved' : 'updated', revision: i + 1 };
+      const auditPayload = [
+        previousAuditHash,
+        auditEvents[i],
+        ['recipe', 'lot', 'equipment', 'model', 'connector'][i % 5],
+        i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length],
+        ['admin@semiconfab.com', 'yield.engineer@fab.local', 'fab.ops@fab.local'][i % 3],
+        JSON.stringify(beforeState),
+        JSON.stringify(afterState),
+      ].join('|');
+      const auditHash = crypto.createHash('sha256').update(auditPayload).digest('hex');
+      await client.query(
+        `INSERT INTO audit_trail (event_type, entity_type, entity_ref, actor, severity, summary, before_state, after_state, previous_hash, audit_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [
+          auditEvents[i],
+          ['recipe', 'lot', 'equipment', 'model', 'connector'][i % 5],
+          i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length],
+          ['admin@semiconfab.com', 'yield.engineer@fab.local', 'fab.ops@fab.local'][i % 3],
+          ['info', 'medium', 'high', 'critical'][i % 4],
+          `${auditEvents[i].replace(/_/g, ' ')} recorded for production governance`,
+          JSON.stringify(beforeState),
+          JSON.stringify(afterState),
+          previousAuditHash,
+          auditHash,
+        ]
+      );
+      previousAuditHash = auditHash;
+    }
+
+    // ---------------------------------------------------------------
+    // 15. Notifications (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding notifications...');
+    const notificationSubjects = [
+      'Critical SPC alert', 'Lot hold required', 'AI job completed', 'Recipe approval due', 'Connector sync failed',
+      'Maintenance window starting', 'Yield drift detected', 'War room opened', 'Model drift warning', 'Audit export ready',
+      'Reticle pod delay', 'Calibration overdue', 'MES sync recovered', 'Quality metric out of spec', 'Launch gate approved'
+    ];
+    for (let i = 0; i < 15; i += 1) {
+      await client.query(
+        `INSERT INTO notifications (channel, recipient, subject, message, priority, status, related_entity, scheduled_at, sent_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,NOW() + ($8 || ' hours')::interval,$9)`,
+        [
+          ['email', 'slack', 'sms', 'webhook'][i % 4],
+          ['fab.ops@fab.local', 'yield.engineer@fab.local', 'equipment@fab.local'][i % 3],
+          notificationSubjects[i],
+          `${notificationSubjects[i]} for ${i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length]}`,
+          ['low', 'medium', 'high', 'critical'][i % 4],
+          ['queued', 'sent', 'failed', 'acknowledged'][i % 4],
+          i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length],
+          String(i - 4),
+          i % 4 === 1 ? new Date().toISOString() : null,
+        ]
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 16. AI Jobs (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding ai_jobs...');
+    const jobTypes = ['yield_prediction', 'defect_classification', 'root_cause_analysis', 'recipe_optimization', 'equipment_forecast'];
+    for (let i = 0; i < 15; i += 1) {
+      const status = ['queued', 'running', 'completed', 'failed', 'retrying'][i % 5];
+      await client.query(
+        `INSERT INTO ai_jobs (job_type, entity_ref, status, priority, model, input_summary, result_summary, attempts, last_error, queued_at, started_at, completed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW() - ($10 || ' hours')::interval,$11,$12)`,
+        [
+          jobTypes[i % jobTypes.length],
+          i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length],
+          status,
+          ['low', 'medium', 'high', 'urgent'][i % 4],
+          ['openai/gpt-4o-mini', 'anthropic/claude-haiku-4.5'][i % 2],
+          `Analyze ${jobTypes[i % jobTypes.length].replace(/_/g, ' ')} context for production decision ${i + 1}`,
+          status === 'completed' ? 'Completed with actionable recommendations' : null,
+          i % 3,
+          status === 'failed' ? 'Provider timeout; retry scheduled' : null,
+          String(i + 1),
+          status === 'queued' ? null : new Date(Date.now() - i * 3600000).toISOString(),
+          status === 'completed' ? new Date(Date.now() - i * 1800000).toISOString() : null,
+        ]
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 17. Integration Connectors (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding integration_connectors...');
+    const connectorTypes = ['MES', 'ERP', 'SECS/GEM', 'LIMS', 'CMMS', 'Data Lake', 'Notification', 'Identity'];
+    for (let i = 0; i < 15; i += 1) {
+      await client.query(
+        `INSERT INTO integration_connectors (connector_name, connector_type, endpoint_url, auth_mode, status, last_sync_at, next_sync_at, owner, health_score, notes)
+         VALUES ($1,$2,$3,$4,$5,NOW() - ($6 || ' hours')::interval,NOW() + ($7 || ' hours')::interval,$8,$9,$10)`,
+        [
+          `${connectorTypes[i % connectorTypes.length]} Connector ${i + 1}`,
+          connectorTypes[i % connectorTypes.length],
+          `https://integrations.fab.local/${connectorTypes[i % connectorTypes.length].toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          ['api_key', 'oauth2', 'mutual_tls', 'service_account'][i % 4],
+          ['healthy', 'degraded', 'configured', 'failed'][i % 4],
+          String(i + 2),
+          String(i + 1),
+          ['Platform Lead', 'Integration Owner', 'Fab Automation'][i % 3],
+          98 - (i % 6) * 7,
+          `Syncs ${connectorTypes[i % connectorTypes.length]} records into fab yield workflows.`,
+        ]
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 18. Model Registry (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding model_registry...');
+    const modelUseCases = [
+      'Yield prediction', 'Defect classification', 'Root cause analysis', 'Recipe optimization', 'Equipment health',
+      'SPC narrative', 'Reticle delay prediction', 'Shift digest', 'War room triage', 'Defect pattern recognition',
+      'Calibration risk', 'MES anomaly detection', 'Quality escape risk', 'Approval summarization', 'Notification prioritization'
+    ];
+    for (let i = 0; i < 15; i += 1) {
+      await client.query(
+        `INSERT INTO model_registry (model_name, use_case, provider, version, status, validation_score, drift_status, owner, approved_by, approved_at, notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [
+          `fab-${modelUseCases[i].toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+          modelUseCases[i],
+          ['OpenRouter', 'Internal MLflow', 'Rules Engine'][i % 3],
+          `v${1 + (i % 4)}.${i % 10}`,
+          ['approved', 'candidate', 'monitoring', 'retired'][i % 4],
+          0.72 + (i % 6) * 0.04,
+          ['stable', 'watch', 'drifting', 'needs_retrain'][i % 4],
+          ['ML Platform', 'Yield Engineering', 'Fab Ops'][i % 3],
+          i % 4 === 0 ? 'Dr. Wei Zhang' : null,
+          i % 4 === 0 ? new Date().toISOString() : null,
+          `Governed model record for ${modelUseCases[i]}.`,
+        ]
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 19. Approval Queue (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding approval_queue...');
+    const requestTypes = ['recipe_change', 'model_release', 'lot_disposition', 'tool_return_to_service', 'connector_credential'];
+    for (let i = 0; i < 15; i += 1) {
+      await client.query(
+        `INSERT INTO approval_queue (request_type, entity_ref, requested_by, approver, status, risk_level, summary, decision_notes, due_at, decided_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW() + ($9 || ' days')::interval,$10)`,
+        [
+          requestTypes[i % requestTypes.length],
+          i % 2 === 0 ? lotNumbers[i % lotNumbers.length] : serialNumbers[i % serialNumbers.length],
+          ['Yield Engineer', 'Equipment Engineer', 'Automation Lead'][i % 3],
+          ['Fab Manager', 'Quality Lead', 'Process Owner'][i % 3],
+          ['pending', 'approved', 'rejected', 'needs_info'][i % 4],
+          ['low', 'medium', 'high', 'critical'][i % 4],
+          `Approval request for ${requestTypes[i % requestTypes.length].replace(/_/g, ' ')} ${i + 1}`,
+          i % 4 === 1 ? 'Approved for controlled rollout' : null,
+          String((i % 10) + 1),
+          i % 4 === 1 ? new Date().toISOString() : null,
+        ]
+      );
+    }
+
+    // ---------------------------------------------------------------
+    // 20. Role Permissions (15 items)
+    // ---------------------------------------------------------------
+    console.log('Seeding role_permissions...');
+    const permissionRows = [
+      ['admin', '*', 'manage', 'full', 'global', 'active', 'Full administrative access across all fab modules'],
+      ['manager', 'approval_queue', 'approve', 'write', 'facility', 'active', 'Can approve production changes for assigned facility'],
+      ['engineer', 'process_recipes', 'update', 'write', 'technology_node', 'active', 'Can edit recipes inside assigned technology node'],
+      ['engineer', 'ai_jobs', 'run', 'execute', 'facility', 'active', 'Can run and retry AI jobs'],
+      ['operator', 'wafer_lots', 'read', 'read', 'facility', 'active', 'Can view lot status and history'],
+      ['operator', 'spc_alerts', 'acknowledge', 'write', 'bay', 'active', 'Can acknowledge SPC alerts for assigned bay'],
+      ['quality', 'audit_trail', 'read', 'read', 'global', 'active', 'Can review audit records'],
+      ['quality', 'approval_queue', 'reject', 'write', 'facility', 'active', 'Can reject quality-sensitive approvals'],
+      ['automation', 'integration_connectors', 'sync', 'execute', 'global', 'active', 'Can test and sync connectors'],
+      ['automation', 'equipment_inventory', 'update', 'write', 'bay', 'active', 'Can update tool integration metadata'],
+      ['viewer', 'dashboard', 'read', 'read', 'global', 'active', 'Read-only dashboard access'],
+      ['ml_platform', 'model_registry', 'approve', 'write', 'global', 'active', 'Can approve model candidates after validation'],
+      ['ml_platform', 'model_registry', 'retire', 'write', 'global', 'active', 'Can retire drifting models'],
+      ['maintenance', 'maintenance_schedules', 'update', 'write', 'bay', 'active', 'Can update maintenance work orders'],
+      ['maintenance', 'equipment_health_forecast', 'read', 'read', 'bay', 'active', 'Can review predictive maintenance forecasts'],
+    ];
+    for (const p of permissionRows) {
+      await client.query(
+        `INSERT INTO role_permissions (role_name, module_key, permission_action, access_level, scope, status, notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        p
+      );
+    }
+
+    console.log('Seeding complete! All core and production modules populated successfully.');
   } catch (err) {
     console.error('Seeding failed:', err);
     throw err;

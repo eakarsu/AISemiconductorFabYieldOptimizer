@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'equipment_id', label: 'Equipment ID', type: 'text', required: true },
@@ -64,6 +65,26 @@ function EquipmentMatchingPage() {
     finally { setAiLoading(false); }
   };
 
+  const equipmentOptions = Array.from(new Set([
+    ...items.map((item) => item.equipment_id).filter(Boolean),
+    'AMAT-PVD-001',
+    'LAM-ETCH-001',
+    'ASML-LITHO-001',
+    'EBR-CMP-001',
+  ]));
+  const processStepOptions = Array.from(new Set([
+    ...items.map((item) => item.process_step).filter(Boolean),
+    'PVD Deposition',
+    'Poly Etch',
+    'EUV Lithography',
+    'CMP Polish',
+  ]));
+  const aiPresets = [
+    { label: 'Lithography Route', values: { equipment_id: 'ASML-LITHO-001', process_step: 'EUV Lithography' } },
+    { label: 'Etch Qualification', values: { equipment_id: 'LAM-ETCH-001', process_step: 'Poly Etch' } },
+    { label: 'CMP Backup Tool', values: { equipment_id: 'EBR-CMP-001', process_step: 'CMP Polish' } },
+  ];
+
   return (
     <div className="page">
       <Navbar title="Equipment Matching" />
@@ -84,14 +105,21 @@ function EquipmentMatchingPage() {
         {showAI && (
           <div className="ai-panel">
             <h3>AI Equipment Matching</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row">
               <div className="form-group">
                 <label>Equipment ID</label>
-                <input value={aiForm.equipment_id} onChange={(e) => setAiForm({ ...aiForm, equipment_id: e.target.value })} placeholder="e.g. EQP-001" />
+                <select value={aiForm.equipment_id} onChange={(e) => setAiForm({ ...aiForm, equipment_id: e.target.value })}>
+                  <option value="">Select equipment...</option>
+                  {equipmentOptions.map((eq) => <option key={eq} value={eq}>{eq}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Process Step</label>
-                <input value={aiForm.process_step} onChange={(e) => setAiForm({ ...aiForm, process_step: e.target.value })} placeholder="e.g. etching" />
+                <select value={aiForm.process_step} onChange={(e) => setAiForm({ ...aiForm, process_step: e.target.value })}>
+                  <option value="">Select process step...</option>
+                  {processStepOptions.map((step) => <option key={step} value={step}>{step}</option>)}
+                </select>
               </div>
               <button className="btn btn-ai" onClick={handleMatch} disabled={aiLoading}>
                 <FiCpu size={14} /> {aiLoading ? 'Matching...' : 'Match'}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { FiAlertTriangle, FiTool, FiList } from 'react-icons/fi';
 import api from '../services/api';
@@ -6,8 +6,24 @@ import Navbar from '../components/Navbar';
 
 function WarRoomPage() {
   const [lotId, setLotId] = useState('');
+  const [waferLots, setWaferLots] = useState([]);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    api.get('/wafer-lots?limit=100')
+      .then((res) => {
+        const lots = res.data.data || res.data || [];
+        setWaferLots(lots);
+        if (!lotId && lots.length > 0) {
+          setLotId(lots[0].lot_number || lots[0].wafer_lot_id || '');
+        }
+      })
+      .catch(() => {
+        setWaferLots([]);
+        toast.error('Failed to load wafer lots');
+      });
+  }, []);
 
   const handleAnalyze = async () => {
     if (!lotId.trim()) { toast.error('Enter a lot ID'); return; }
@@ -39,7 +55,17 @@ function WarRoomPage() {
           <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
             <div className="form-group" style={{ flex: 1 }}>
               <label>Lot ID</label>
-              <input value={lotId} onChange={e => setLotId(e.target.value)} placeholder="e.g. LOT-001" onKeyDown={e => e.key === 'Enter' && handleAnalyze()} />
+              <select value={lotId} onChange={e => setLotId(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAnalyze()}>
+                <option value="">Select wafer lot...</option>
+                {waferLots.map((lot) => {
+                  const value = lot.lot_number || lot.wafer_lot_id || lot.id;
+                  return (
+                    <option key={lot.id || value} value={value}>
+                      {value} {lot.product_name ? `- ${lot.product_name}` : ''} {lot.status ? `(${lot.status})` : ''}
+                    </option>
+                  );
+                })}
+              </select>
             </div>
             <button className="btn btn-ai" onClick={handleAnalyze} disabled={loading} style={{ background: '#991b1b', borderColor: '#ef4444' }}>
               <FiAlertTriangle size={14} /> {loading ? 'Analyzing...' : 'Launch War Room'}

@@ -197,14 +197,20 @@ Respond in valid JSON format with:
 // POST /api/yield-predictions/process-optimization - recommend parameter adjustments
 router.post('/process-optimization', async (req, res) => {
   try {
-    const { recipe_id, target_yield, current_parameters, constraints } = req.body || {};
+    const { recipe_id, wafer_lot_id, target_yield, current_parameters, constraints } = req.body || {};
     let recipe = null;
+    let lot = null;
     if (recipe_id) {
       const r = await pool.query('SELECT * FROM process_recipes WHERE id = $1', [recipe_id]).catch(() => ({ rows: [] }));
       recipe = r.rows[0] || null;
     }
+    if (wafer_lot_id) {
+      const l = await pool.query('SELECT * FROM wafer_lots WHERE lot_number = $1 OR id::text = $1', [String(wafer_lot_id)]).catch(() => ({ rows: [] }));
+      lot = l.rows[0] || null;
+    }
     const systemPrompt = `You are a semiconductor process-engineering AI. Recommend Pareto-optimal parameter adjustments that improve yield without violating constraints. Respond in valid JSON.`;
     const userMessage = `Recipe: ${JSON.stringify(recipe)}
+Wafer lot: ${JSON.stringify(lot || wafer_lot_id || null)}
 Current parameters: ${JSON.stringify(current_parameters || {})}
 Constraints: ${JSON.stringify(constraints || {})}
 Target yield: ${target_yield || 'maximize'}
@@ -212,7 +218,7 @@ Target yield: ${target_yield || 'maximize'}
 Return JSON: {recommendations:[{parameter,current_value,recommended_value,unit,expected_yield_delta_pct,confidence:0-1,rationale,risk:"low|medium|high"}], pareto_set:[{description,trade_off}], guard_rails_violated:[], expected_yield_after, summary}.`;
     const aiResponse = await callOpenRouter(systemPrompt, userMessage);
     const optimization = parseAIJson(aiResponse) || { raw: aiResponse };
-    res.json({ recipe_id, optimization });
+    res.json({ recipe_id, wafer_lot_id, optimization });
   } catch (err) {
     console.error('Error optimizing process:', err);
     res.status(500).json({ error: 'AI process optimization failed', details: err.message });
@@ -297,23 +303,25 @@ Return JSON: {
 // POST /api/yield-predictions/equipment-health-forecast
 router.post('/equipment-health-forecast', async (req, res) => {
   try {
-    const { equipment_id, horizon_days } = req.body || {};
+    const { equipment_id, horizon_days, days, include_pm_schedule } = req.body || {};
+    const horizon = Number(horizon_days || days || 30);
     let equipment = null, maintHist = [];
     if (equipment_id) {
-      const e = await pool.query('SELECT * FROM equipment_inventory WHERE id = $1', [equipment_id]).catch(() => ({ rows: [] }));
+      const e = await pool.query('SELECT * FROM equipment_inventory WHERE id::text = $1 OR serial_number = $1', [String(equipment_id)]).catch(() => ({ rows: [] }));
       equipment = e.rows[0] || null;
       const m = await pool.query('SELECT * FROM maintenance_schedules WHERE equipment_id = $1 ORDER BY scheduled_at DESC LIMIT 20', [equipment_id]).catch(() => ({ rows: [] }));
       maintHist = m.rows;
     }
     const systemPrompt = `You are an equipment-health-forecast AI for fab tools. Predict failure modes and maintenance needs over the requested horizon. Respond in valid JSON.`;
-    const userMessage = `Equipment: ${JSON.stringify(equipment)}
+const userMessage = `Equipment: ${JSON.stringify(equipment)}
 Maintenance history: ${JSON.stringify(maintHist)}
-Horizon: ${horizon_days || 30} days
+Horizon: ${horizon} days
+Include PM schedule: ${include_pm_schedule !== false}
 
 Return JSON: {forecast:[{day,health_score:0-100,risk_level:"low|moderate|high|critical"}], predicted_failure_modes:[{mode,probability,evidence,recommended_pm}], recommended_pm_schedule:[{action,due_in_days,priority}], expected_downtime_hours, parts_to_stage:[{part,quantity}], summary}.`;
     const aiResponse = await callOpenRouter(systemPrompt, userMessage);
     const forecast = parseAIJson(aiResponse) || { raw: aiResponse };
-    res.json({ equipment_id, forecast });
+    res.json({ equipment_id, horizon_days: horizon, forecast });
   } catch (err) {
     console.error('Error forecasting equipment health:', err);
     res.status(500).json({ error: 'AI equipment health forecast failed', details: err.message });

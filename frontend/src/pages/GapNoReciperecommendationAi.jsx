@@ -1,5 +1,6 @@
 // // === Batch 07 Gaps & Frontend Mounts ===
 import React, { useState } from 'react';
+import AIResultDisplay from '../components/AIResultDisplay';
 
 export default function GapNoReciperecommendationAi() {
   const [input, setInput] = useState('');
@@ -82,10 +83,10 @@ export default function GapNoReciperecommendationAi() {
       {error && (
         <div style={{ marginTop: 16, padding: 12, background: '#fee', color: '#900', borderRadius: 6 }}>{error}</div>
       )}
-      {output && (
-        <pre style={{ marginTop: 16, padding: 12, background: '#f7f7f7', borderRadius: 6, overflow: 'auto', maxHeight: 480 }}>
-{JSON.stringify(output, null, 2)}
-        </pre>
+      {(loading || output) && (
+        <div style={{ marginTop: 16 }}>
+          <AIResultDisplay result={output} loading={loading} title="AI Analysis Report" />
+        </div>
       )}
     </div>
   );

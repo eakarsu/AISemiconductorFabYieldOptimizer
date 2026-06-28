@@ -6,6 +6,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { initializeDatabase } = require('./config/schema');
 const authMiddleware = require('./middleware/auth');
+const auditLogger = require('./middleware/auditLogger');
 
 const app = express();
 const PORT = process.env.BACKEND_PORT || 3001;
@@ -44,20 +45,20 @@ app.use('/api/gap-limited-auditrbac-for-sensitive-recipe-data', require('./route
 
 // Custom Views (Fab Views) - explicit mount BEFORE 404
 const customViewsRoute = require('./routes/customViews');
-app.use('/api/custom-views', authMiddleware, customViewsRoute);
-app.use('/api/reticle-pod-queue', authMiddleware, require('./routes/reticlePodQueue'));
+app.use('/api/custom-views', authMiddleware, auditLogger, customViewsRoute);
+app.use('/api/reticle-pod-queue', authMiddleware, auditLogger, require('./routes/reticlePodQueue'));
 
 // Mount all other route files with auth middleware
 const fs = require('fs');
 const routesDir = path.join(__dirname, 'routes');
-const excludeFiles = ['aiHelper.js', 'auth.js', 'customViews.js'];
+const excludeFiles = ['aiHelper.js', 'auth.js', 'customViews.js', 'customFeatureRunner.js'];
 if (fs.existsSync(routesDir)) {
   fs.readdirSync(routesDir).forEach((file) => {
     if (file.endsWith('.js') && !excludeFiles.includes(file)) {
       const routeName = file.replace('.js', '')
         .replace(/([A-Z])/g, '-$1').toLowerCase();
       const route = require(path.join(routesDir, file));
-      app.use(`/api/${routeName}`, authMiddleware, route);
+      app.use(`/api/${routeName}`, authMiddleware, auditLogger, route);
       console.log(`Mounted route: /api/${routeName} (auth protected)`);
     }
   });

@@ -4,7 +4,7 @@ import { toast } from 'react-toastify';
 import {
   FiCpu, FiSliders, FiTrendingUp, FiSearch, FiLink, FiGrid,
   FiBox, FiServer, FiFileText, FiBarChart2, FiTool, FiAlertTriangle,
-  FiLogOut, FiZap, FiGlobe
+  FiLogOut, FiZap, FiGlobe, FiBookOpen, FiDownload
 } from 'react-icons/fi';
 
 const features = [
@@ -24,6 +24,8 @@ const features = [
   { title: 'Facilities', desc: 'Multi-tenant fab facility management', icon: FiGlobe, path: '/facilities', ai: false },
   { title: 'Fab Views', desc: 'Custom yield trend, defect heatmap, spec sheet PDF, and yield rule editor', icon: FiGrid, path: '/custom-views', ai: false },
   { title: 'Reticle Pod Queue', desc: 'Reticle pod readiness, scanner assignment, and hot-lot delay tracking', icon: FiBox, path: '/reticle-pod-queue', ai: false },
+  { title: 'Yield Learning Center', desc: 'Teaching platform for wafer yield, good dies, defect patterns, SPC, and RCA workflow concepts', icon: FiBookOpen, path: '/yield-learning-center', ai: false },
+  { title: 'Evidence & Export Center', desc: 'Download lot evidence packages, CSV datasets, and JSON backup bundles', icon: FiDownload, path: '/evidence-exports', ai: false },
 ];
 
 function Dashboard() {

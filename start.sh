@@ -66,7 +66,15 @@ kill_port() {
     fi
 }
 
+cleanup_project_dev_processes() {
+    pkill -f "$BACKEND_DIR/node_modules/.bin/nodemon server.js" 2>/dev/null || true
+    pkill -f "$FRONTEND_DIR/node_modules/.bin/react-scripts start" 2>/dev/null || true
+    pkill -f "$FRONTEND_DIR/node_modules/react-scripts/scripts/start.js" 2>/dev/null || true
+    sleep 1
+}
+
 log_info "Checking for processes on ports 3000 and 3001..."
+cleanup_project_dev_processes
 kill_port 3000
 kill_port 3001
 log_success "Ports 3000 and 3001 are free."
@@ -126,7 +134,11 @@ fi
 # ---------------------------------------------------------------------------
 # 4. Create database if it doesn't exist
 # ---------------------------------------------------------------------------
-DB_NAME="semiconductor_fab"
+DB_NAME="${DB_NAME:-}"
+if [[ -z "$DB_NAME" && -n "${DATABASE_URL:-}" ]]; then
+    DB_NAME="$(node -e 'try { const url = new URL(process.env.DATABASE_URL); console.log(decodeURIComponent(url.pathname.replace(/^\//, ""))); } catch (_) { process.exit(1); }' 2>/dev/null || true)"
+fi
+DB_NAME="${DB_NAME:-semiconductor_fab}"
 
 log_info "Checking if database '$DB_NAME' exists..."
 

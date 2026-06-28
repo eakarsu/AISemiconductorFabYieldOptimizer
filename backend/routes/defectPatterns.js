@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { callOpenRouter } = require('./aiHelper');
+const { callOpenRouter, parseAIJson } = require('./aiHelper');
 
 // GET /api/defect-patterns - Get all defect patterns
 router.get('/', async (req, res) => {
@@ -170,12 +170,7 @@ Respond in valid JSON format with:
 
     const aiResponse = await callOpenRouter(systemPrompt, userMessage);
 
-    let patternAnalysis;
-    try {
-      patternAnalysis = JSON.parse(aiResponse);
-    } catch {
-      patternAnalysis = { raw_response: aiResponse };
-    }
+    const patternAnalysis = parseAIJson(aiResponse) || { raw_response: aiResponse };
 
     res.json({ defect_count: Array.isArray(defects) ? defects.length : 0, patternAnalysis });
   } catch (err) {

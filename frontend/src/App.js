@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
+import SidebarLayout from './components/SidebarLayout';
 import Dashboard from './pages/Dashboard';
 import WaferDefectsPage from './pages/WaferDefectsPage';
 import ProcessParametersPage from './pages/ProcessParametersPage';
@@ -25,6 +26,10 @@ import CustomViewsPage from './pages/CustomViewsPage';
 import ReticlePodQueuePage from './pages/ReticlePodQueuePage';
 import MissingFeaturesHub from './pages/MissingFeaturesHub';
 import ProductionReadiness from './pages/ProductionReadiness';
+import ProductionModulePage from './pages/ProductionModulePage';
+import ObservabilityPage from './pages/ObservabilityPage';
+import YieldLearningCenterPage from './pages/YieldLearningCenterPage';
+import EvidenceExportPage from './pages/EvidenceExportPage';
 
 // === Batch 07 Gaps & Frontend Mounts ===
 import CfYieldPredictionByProcessParameters from './pages/CfYieldPredictionByProcessParameters';
@@ -56,6 +61,14 @@ function PrivateRoute({ children }) {
   return token ? children : <Navigate to="/login" />;
 }
 
+function SidebarRoute({ children }) {
+  return (
+    <PrivateRoute>
+      <SidebarLayout>{children}</SidebarLayout>
+    </PrivateRoute>
+  );
+}
+
 function App() {
   return (
     <div className="app">
@@ -64,50 +77,59 @@ function App() {
         <Route path="/codex/operations" element={<CodexOperationsFeature />} />
 
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<PrivateRoute><Dashboard /></PrivateRoute>} />
-        <Route path="/wafer-defects" element={<PrivateRoute><WaferDefectsPage /></PrivateRoute>} />
-        <Route path="/process-parameters" element={<PrivateRoute><ProcessParametersPage /></PrivateRoute>} />
-        <Route path="/yield-predictions" element={<PrivateRoute><YieldPredictionsPage /></PrivateRoute>} />
-        <Route path="/root-cause-analysis" element={<PrivateRoute><RootCauseAnalysisPage /></PrivateRoute>} />
-        <Route path="/equipment-matching" element={<PrivateRoute><EquipmentMatchingPage /></PrivateRoute>} />
-        <Route path="/defect-patterns" element={<PrivateRoute><DefectPatternsPage /></PrivateRoute>} />
-        <Route path="/wafer-lots" element={<PrivateRoute><WaferLotsPage /></PrivateRoute>} />
-        <Route path="/equipment-inventory" element={<PrivateRoute><EquipmentInventoryPage /></PrivateRoute>} />
-        <Route path="/process-recipes" element={<PrivateRoute><ProcessRecipesPage /></PrivateRoute>} />
-        <Route path="/quality-metrics" element={<PrivateRoute><QualityMetricsPage /></PrivateRoute>} />
-        <Route path="/maintenance-schedules" element={<PrivateRoute><MaintenanceSchedulesPage /></PrivateRoute>} />
-        <Route path="/spc-alerts" element={<PrivateRoute><SpcAlertsPage /></PrivateRoute>} />
-        <Route path="/war-room" element={<PrivateRoute><WarRoomPage /></PrivateRoute>} />
-        <Route path="/facilities" element={<PrivateRoute><FacilitiesPage /></PrivateRoute>} />
-        <Route path="/process-optimization" element={<PrivateRoute><ProcessOptimizationPage /></PrivateRoute>} />
-        <Route path="/defect-prediction" element={<PrivateRoute><DefectPredictionPage /></PrivateRoute>} />
-        <Route path="/equipment-health-forecast" element={<PrivateRoute><EquipmentHealthForecastPage /></PrivateRoute>} />
-        <Route path="/multi-objective-optimize" element={<PrivateRoute><MultiObjectiveOptimizePage /></PrivateRoute>} />
-        <Route path="/shift-log-digest" element={<PrivateRoute><ShiftLogDigestPage /></PrivateRoute>} />
-        <Route path="/custom-views" element={<PrivateRoute><CustomViewsPage /></PrivateRoute>} />
-        <Route path="/reticle-pod-queue" element={<PrivateRoute><ReticlePodQueuePage /></PrivateRoute>} />
-          // === Batch 07 Gaps & Frontend Mounts ===
-          <Route path='/cf-yield-prediction-by-process-parameters' element={<CfYieldPredictionByProcessParameters />} />
-          <Route path='/cf-root-cause-analysis-automation' element={<CfRootCauseAnalysisAutomation />} />
-          <Route path='/cf-process-recipe-optimization' element={<CfProcessRecipeOptimization />} />
-          <Route path='/cf-equipment-predictive-maintenance' element={<CfEquipmentPredictiveMaintenance />} />
-          <Route path='/cf-defect-pattern-recognition' element={<CfDefectPatternRecognition />} />
-          <Route path='/cf-multiobjective-optimization' element={<CfMultiobjectiveOptimization />} />
-          <Route path='/gap-no-yieldprediction-modeldriven' element={<GapNoYieldpredictionModeldriven />} />
-          <Route path='/gap-no-rootcauseanalysis-ai-only-manual-records' element={<GapNoRootcauseanalysisAiOnlyManualRecords />} />
-          <Route path='/gap-no-processoptimization-parameter-recs' element={<GapNoProcessoptimizationParameterRecs />} />
-          <Route path='/gap-no-defectprediction-ratetype-ml' element={<GapNoDefectpredictionRatetypeMl />} />
-          <Route path='/gap-no-equipmenthealthforecast' element={<GapNoEquipmenthealthforecast />} />
-          <Route path='/gap-no-reciperecommendation-ai' element={<GapNoReciperecommendationAi />} />
-          <Route path='/gap-no-realtime-spc-charting-records-only' element={<GapNoRealtimeSpcChartingRecordsOnly />} />
-          <Route path='/gap-no-integration-with-fab-equipment-secsgem' element={<GapNoIntegrationWithFabEquipmentSecsgem />} />
-          <Route path='/gap-no-equipment-calibration-tracking' element={<GapNoEquipmentCalibrationTracking />} />
-          <Route path='/gap-no-meserp-integration' element={<GapNoMeserpIntegration />} />
-          <Route path='/gap-no-alertingnotifications-system' element={<GapNoAlertingnotificationsSystem />} />
-          <Route path='/gap-limited-auditrbac-for-sensitive-recipe-data' element={<GapLimitedAuditrbacForSensitiveRecipeData />} />
-          // === End Batch 07 ===
-              <Route path="/missing-features" element={<PrivateRoute><MissingFeaturesHub /></PrivateRoute>} />
-              <Route path="/production-readiness" element={<PrivateRoute><ProductionReadiness /></PrivateRoute>} />
+        <Route path="/" element={<SidebarRoute><Dashboard /></SidebarRoute>} />
+        <Route path="/wafer-defects" element={<SidebarRoute><WaferDefectsPage /></SidebarRoute>} />
+        <Route path="/process-parameters" element={<SidebarRoute><ProcessParametersPage /></SidebarRoute>} />
+        <Route path="/yield-predictions" element={<SidebarRoute><YieldPredictionsPage /></SidebarRoute>} />
+        <Route path="/root-cause-analysis" element={<SidebarRoute><RootCauseAnalysisPage /></SidebarRoute>} />
+        <Route path="/equipment-matching" element={<SidebarRoute><EquipmentMatchingPage /></SidebarRoute>} />
+        <Route path="/defect-patterns" element={<SidebarRoute><DefectPatternsPage /></SidebarRoute>} />
+        <Route path="/wafer-lots" element={<SidebarRoute><WaferLotsPage /></SidebarRoute>} />
+        <Route path="/equipment-inventory" element={<SidebarRoute><EquipmentInventoryPage /></SidebarRoute>} />
+        <Route path="/process-recipes" element={<SidebarRoute><ProcessRecipesPage /></SidebarRoute>} />
+        <Route path="/quality-metrics" element={<SidebarRoute><QualityMetricsPage /></SidebarRoute>} />
+        <Route path="/maintenance-schedules" element={<SidebarRoute><MaintenanceSchedulesPage /></SidebarRoute>} />
+        <Route path="/spc-alerts" element={<SidebarRoute><SpcAlertsPage /></SidebarRoute>} />
+        <Route path="/war-room" element={<SidebarRoute><WarRoomPage /></SidebarRoute>} />
+        <Route path="/facilities" element={<SidebarRoute><FacilitiesPage /></SidebarRoute>} />
+        <Route path="/process-optimization" element={<SidebarRoute><ProcessOptimizationPage /></SidebarRoute>} />
+        <Route path="/defect-prediction" element={<SidebarRoute><DefectPredictionPage /></SidebarRoute>} />
+        <Route path="/equipment-health-forecast" element={<SidebarRoute><EquipmentHealthForecastPage /></SidebarRoute>} />
+        <Route path="/multi-objective-optimize" element={<SidebarRoute><MultiObjectiveOptimizePage /></SidebarRoute>} />
+        <Route path="/shift-log-digest" element={<SidebarRoute><ShiftLogDigestPage /></SidebarRoute>} />
+        <Route path="/custom-views" element={<SidebarRoute><CustomViewsPage /></SidebarRoute>} />
+        <Route path="/reticle-pod-queue" element={<SidebarRoute><ReticlePodQueuePage /></SidebarRoute>} />
+        <Route path="/cf-yield-prediction-by-process-parameters" element={<SidebarRoute><CfYieldPredictionByProcessParameters /></SidebarRoute>} />
+        <Route path="/cf-root-cause-analysis-automation" element={<SidebarRoute><CfRootCauseAnalysisAutomation /></SidebarRoute>} />
+        <Route path="/cf-process-recipe-optimization" element={<SidebarRoute><CfProcessRecipeOptimization /></SidebarRoute>} />
+        <Route path="/cf-equipment-predictive-maintenance" element={<SidebarRoute><CfEquipmentPredictiveMaintenance /></SidebarRoute>} />
+        <Route path="/cf-defect-pattern-recognition" element={<SidebarRoute><CfDefectPatternRecognition /></SidebarRoute>} />
+        <Route path="/cf-multiobjective-optimization" element={<SidebarRoute><CfMultiobjectiveOptimization /></SidebarRoute>} />
+        <Route path="/gap-no-yieldprediction-modeldriven" element={<SidebarRoute><GapNoYieldpredictionModeldriven /></SidebarRoute>} />
+        <Route path="/gap-no-rootcauseanalysis-ai-only-manual-records" element={<SidebarRoute><GapNoRootcauseanalysisAiOnlyManualRecords /></SidebarRoute>} />
+        <Route path="/gap-no-processoptimization-parameter-recs" element={<SidebarRoute><GapNoProcessoptimizationParameterRecs /></SidebarRoute>} />
+        <Route path="/gap-no-defectprediction-ratetype-ml" element={<SidebarRoute><GapNoDefectpredictionRatetypeMl /></SidebarRoute>} />
+        <Route path="/gap-no-equipmenthealthforecast" element={<SidebarRoute><GapNoEquipmenthealthforecast /></SidebarRoute>} />
+        <Route path="/gap-no-reciperecommendation-ai" element={<SidebarRoute><GapNoReciperecommendationAi /></SidebarRoute>} />
+        <Route path="/gap-no-realtime-spc-charting-records-only" element={<SidebarRoute><GapNoRealtimeSpcChartingRecordsOnly /></SidebarRoute>} />
+        <Route path="/gap-no-integration-with-fab-equipment-secsgem" element={<SidebarRoute><GapNoIntegrationWithFabEquipmentSecsgem /></SidebarRoute>} />
+        <Route path="/gap-no-equipment-calibration-tracking" element={<SidebarRoute><GapNoEquipmentCalibrationTracking /></SidebarRoute>} />
+        <Route path="/gap-no-meserp-integration" element={<SidebarRoute><GapNoMeserpIntegration /></SidebarRoute>} />
+        <Route path="/gap-no-alertingnotifications-system" element={<SidebarRoute><GapNoAlertingnotificationsSystem /></SidebarRoute>} />
+        <Route path="/gap-limited-auditrbac-for-sensitive-recipe-data" element={<SidebarRoute><GapLimitedAuditrbacForSensitiveRecipeData /></SidebarRoute>} />
+        <Route path="/missing-features" element={<SidebarRoute><MissingFeaturesHub /></SidebarRoute>} />
+        <Route path="/production-readiness" element={<SidebarRoute><ProductionReadiness /></SidebarRoute>} />
+        <Route path="/observability" element={<SidebarRoute><ObservabilityPage /></SidebarRoute>} />
+        <Route path="/yield-learning-center" element={<SidebarRoute><YieldLearningCenterPage /></SidebarRoute>} />
+        <Route path="/evidence-exports" element={<SidebarRoute><EvidenceExportPage /></SidebarRoute>} />
+        <Route path="/audit-trail" element={<SidebarRoute><ProductionModulePage moduleId="audit-trail" /></SidebarRoute>} />
+        <Route path="/notifications" element={<SidebarRoute><ProductionModulePage moduleId="notifications" /></SidebarRoute>} />
+        <Route path="/ai-jobs" element={<SidebarRoute><ProductionModulePage moduleId="ai-jobs" /></SidebarRoute>} />
+        <Route path="/integrations" element={<SidebarRoute><ProductionModulePage moduleId="integrations" /></SidebarRoute>} />
+        <Route path="/model-registry" element={<SidebarRoute><ProductionModulePage moduleId="model-registry" /></SidebarRoute>} />
+        <Route path="/approvals" element={<SidebarRoute><ProductionModulePage moduleId="approvals" /></SidebarRoute>} />
+        <Route path="/role-permissions" element={<SidebarRoute><ProductionModulePage moduleId="role-permissions" /></SidebarRoute>} />
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>
   );

@@ -4,6 +4,7 @@ import { FiTarget } from 'react-icons/fi';
 import api from '../services/api';
 import Navbar from '../components/Navbar';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const DEFAULT_OBJECTIVES = JSON.stringify([
   { name: 'yield', weight: 0.5, direction: 'maximize' },
@@ -18,6 +19,43 @@ function MultiObjectiveOptimizePage() {
   const [candidateLevers, setCandidateLevers] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState(null);
+  const presets = [
+    {
+      label: 'Yield First',
+      values: {
+        current_state: '{\n  "current_yield_pct": 89.8,\n  "throughput_wph": 118,\n  "unit_cost_usd": 875,\n  "defect_density": 0.42\n}',
+        objectives: JSON.stringify([
+          { name: 'yield', weight: 0.65, direction: 'maximize' },
+          { name: 'quality', weight: 0.2, direction: 'maximize' },
+          { name: 'cost', weight: 0.15, direction: 'minimize' },
+        ], null, 2),
+        constraints: 'Do not exceed qualified lithography exposure and etch RF power windows.',
+        candidate_levers: 'exposure_dose, focus_offset, etch_time, chamber_pressure',
+      },
+    },
+    {
+      label: 'Throughput Balance',
+      values: {
+        current_state: '{\n  "current_yield_pct": 92.1,\n  "throughput_wph": 104,\n  "unit_cost_usd": 910,\n  "queue_time_hours": 18\n}',
+        objectives: DEFAULT_OBJECTIVES,
+        constraints: 'Improve throughput without increasing defect escape risk.',
+        candidate_levers: 'track_bake_time, inspection_sampling, chamber_clean_interval',
+      },
+    },
+    {
+      label: 'Cost Reduction',
+      values: {
+        current_state: '{\n  "current_yield_pct": 91.5,\n  "throughput_wph": 122,\n  "unit_cost_usd": 940,\n  "tool_wear_index": 0.71\n}',
+        objectives: JSON.stringify([
+          { name: 'cost', weight: 0.45, direction: 'minimize' },
+          { name: 'yield', weight: 0.4, direction: 'maximize' },
+          { name: 'equipment_wear', weight: 0.15, direction: 'minimize' },
+        ], null, 2),
+        constraints: 'Do not relax final quality gates or SPC hold rules.',
+        candidate_levers: 'slurry_flow_rate, pm_interval, inspection_sampling, recipe_runtime',
+      },
+    },
+  ];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -71,6 +109,15 @@ function MultiObjectiveOptimizePage() {
         </div>
 
         <div className="card">
+          <AIPresetButtons
+            presets={presets}
+            onApply={(values) => {
+              setCurrentState(values.current_state);
+              setObjectivesJson(values.objectives);
+              setConstraints(values.constraints);
+              setCandidateLevers(values.candidate_levers);
+            }}
+          />
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label>Current state (JSON)</label>

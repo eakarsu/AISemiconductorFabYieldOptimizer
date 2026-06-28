@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
-const { callOpenRouter } = require('./aiHelper');
+const { callOpenRouter, parseAIJson } = require('./aiHelper');
 
 // GET /api/equipment-matching - Get all equipment matching records
 router.get('/', async (req, res) => {
@@ -166,12 +166,7 @@ Respond in valid JSON format with:
 
     const aiResponse = await callOpenRouter(systemPrompt, userMessage);
 
-    let recommendation;
-    try {
-      recommendation = JSON.parse(aiResponse);
-    } catch {
-      recommendation = { raw_response: aiResponse };
-    }
+    const recommendation = parseAIJson(aiResponse) || { raw_response: aiResponse };
 
     res.json({ process_step, recommendation });
   } catch (err) {

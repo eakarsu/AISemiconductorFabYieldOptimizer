@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'pattern_name', label: 'Pattern Name', type: 'text', required: true },
@@ -66,6 +67,26 @@ function DefectPatternsPage() {
     finally { setAiLoading(false); }
   };
 
+  const patternOptions = Array.from(new Set([
+    ...items.map((item) => item.pattern_name).filter(Boolean),
+    'Center hotspot',
+    'Edge ring',
+    'Radial scratch',
+    'Systematic cluster',
+  ]));
+  const processStepOptions = Array.from(new Set([
+    ...items.map((item) => item.process_step).filter(Boolean),
+    'Lithography',
+    'CMP Polish',
+    'PVD Deposition',
+    'Wet Clean',
+  ]));
+  const aiPresets = [
+    { label: 'Center Hotspot', values: { pattern_name: 'Center hotspot', process_step: 'Lithography' } },
+    { label: 'Edge Ring', values: { pattern_name: 'Edge ring', process_step: 'PVD Deposition' } },
+    { label: 'Radial Scratch', values: { pattern_name: 'Radial scratch', process_step: 'CMP Polish' } },
+  ];
+
   return (
     <div className="page">
       <Navbar title="Defect Pattern Recognition" />
@@ -86,14 +107,21 @@ function DefectPatternsPage() {
         {showAI && (
           <div className="ai-panel">
             <h3>AI Defect Pattern Recognition</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row">
               <div className="form-group">
                 <label>Pattern Name</label>
-                <input value={aiForm.pattern_name} onChange={(e) => setAiForm({ ...aiForm, pattern_name: e.target.value })} placeholder="e.g. Center Hotspot" />
+                <select value={aiForm.pattern_name} onChange={(e) => setAiForm({ ...aiForm, pattern_name: e.target.value })}>
+                  <option value="">Select pattern...</option>
+                  {patternOptions.map((pattern) => <option key={pattern} value={pattern}>{pattern}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Process Step</label>
-                <input value={aiForm.process_step} onChange={(e) => setAiForm({ ...aiForm, process_step: e.target.value })} placeholder="e.g. lithography" />
+                <select value={aiForm.process_step} onChange={(e) => setAiForm({ ...aiForm, process_step: e.target.value })}>
+                  <option value="">Select process step...</option>
+                  {processStepOptions.map((step) => <option key={step} value={step}>{step}</option>)}
+                </select>
               </div>
               <button className="btn btn-ai" onClick={handleRecognize} disabled={aiLoading}>
                 <FiCpu size={14} /> {aiLoading ? 'Recognizing...' : 'Recognize'}

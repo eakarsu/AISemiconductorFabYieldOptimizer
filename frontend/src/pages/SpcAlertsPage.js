@@ -5,6 +5,8 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
+import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'equipment_id', label: 'Equipment ID', type: 'text', required: true },
@@ -107,6 +109,15 @@ function SpcAlertsPage() {
     }
   };
 
+  const analyzeFirstMatching = async (severity) => {
+    const match = items.find((item) => !severity || item.severity === severity) || items[0];
+    if (!match) {
+      toast.error('No SPC alerts available to analyze');
+      return;
+    }
+    await handleAnalyzePattern({ stopPropagation: () => {} }, match);
+  };
+
   return (
     <div className="page">
       <Navbar title="SPC Alerts" />
@@ -123,6 +134,17 @@ function SpcAlertsPage() {
             <button className="btn btn-ghost" onClick={fetchItems}><FiRefreshCw size={14} /></button>
           </div>
         </div>
+        <AIPresetButtons
+          presets={[
+            { label: 'Evaluate All Rules', values: { action: 'evaluate' } },
+            { label: 'Analyze Critical Alert', values: { action: 'analyze', severity: 'critical' } },
+            { label: 'Analyze First Alert', values: { action: 'analyze' } },
+          ]}
+          onApply={(values) => {
+            if (values.action === 'evaluate') handleEvaluateSPC();
+            if (values.action === 'analyze') analyzeFirstMatching(values.severity);
+          }}
+        />
         {evalResult && (
           <div style={{ background: '#0f172a', padding: 16, borderRadius: 8, marginBottom: 16, border: '1px solid #334155' }}>
             <h4 style={{ color: '#6366f1', marginBottom: 8 }}>SPC Evaluation Results</h4>
@@ -133,9 +155,7 @@ function SpcAlertsPage() {
         {analysis && (
           <div style={{ background: '#0f172a', padding: 16, borderRadius: 8, marginBottom: 16, border: '1px solid #334155' }}>
             <h4 style={{ color: '#6366f1', marginBottom: 8 }}>AI Pattern Analysis — alert {analysis.alert_id} ({analysis.parameter_name})</h4>
-            <pre style={{ color: '#e2e8f0', fontSize: 12, overflow: 'auto', maxHeight: 360 }}>
-              {JSON.stringify(analysis.analysis, null, 2)}
-            </pre>
+            <AIResultDisplay result={analysis.analysis} title="SPC Pattern Analysis" />
           </div>
         )}
 

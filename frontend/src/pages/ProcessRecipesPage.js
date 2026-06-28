@@ -5,6 +5,8 @@ import api from '../services/api';
 import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
+import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'recipe_name', label: 'Recipe Name', type: 'text', required: true },
@@ -102,6 +104,28 @@ function ProcessRecipesPage() {
     }
   };
 
+  const processTypes = Array.from(new Set([
+    ...items.map((item) => item.process_type).filter(Boolean),
+    'deposition',
+    'etch',
+    'lithography',
+    'CMP',
+    'implant',
+    'oxidation',
+    'coat',
+    'ash',
+    'wet_clean',
+    'anneal',
+  ]));
+  const nodeOptions = Array.from(new Set(items.map((item) => item.technology_node).filter(Boolean)));
+  const equipmentTypeOptions = Array.from(new Set(items.map((item) => item.equipment_type).filter(Boolean)));
+  const recipePresets = [
+    { label: '7nm Etch', values: { process_type: 'etch', technology_node: nodeOptions[0] || '7nm', equipment_type: equipmentTypeOptions[0] || 'Dry Etch', target_yield: '94', constraints: 'Maintain CD uniformity and sidewall profile within qualified limits.', notes: 'Recent poly gate undercut issue requires conservative etch window.' } },
+    { label: 'EUV Litho', values: { process_type: 'lithography', technology_node: nodeOptions[1] || '5nm', equipment_type: equipmentTypeOptions[1] || 'EUV Lithography', target_yield: '96', constraints: 'Overlay and focus must stay inside critical-layer release criteria.', notes: 'Prior bridge failures suggest focus/exposure sensitivity.' } },
+    { label: 'CMP Planarity', values: { process_type: 'CMP', technology_node: nodeOptions[2] || '28nm', equipment_type: equipmentTypeOptions[2] || 'CMP', target_yield: '95', constraints: 'Reduce scratches without increasing dishing or erosion.', notes: 'Use low-risk slurry and pressure adjustments.' } },
+  ];
+  const recipeIdOptions = items.map((item) => item.id).filter(Boolean);
+
   return (
     <div className="page">
       <Navbar title="Process Recipes" />
@@ -124,23 +148,30 @@ function ProcessRecipesPage() {
           <div className="ai-panel" style={{ marginBottom: 16 }}>
             <h3><FiCpu size={16} style={{ marginRight: 6 }} />AI Recipe Recommender</h3>
             <p style={{ color: '#94a3b8', marginBottom: 12 }}>Generate a brand-new recipe blueprint from constraints. Uses recent recipes of the same process type as grounding context.</p>
+            <AIPresetButtons presets={recipePresets} onApply={(values) => setRecForm({ ...recForm, ...values })} />
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 12 }}>
               <div className="form-group">
                 <label>Process type *</label>
                 <select value={recForm.process_type} onChange={e => setRecForm({ ...recForm, process_type: e.target.value })}>
                   <option value="">-- Select --</option>
-                  {['deposition', 'etch', 'lithography', 'CMP', 'implant', 'oxidation', 'coat', 'ash', 'wet_clean', 'anneal'].map(p => (
+                  {processTypes.map(p => (
                     <option key={p} value={p}>{p}</option>
                   ))}
                 </select>
               </div>
               <div className="form-group">
                 <label>Technology node</label>
-                <input value={recForm.technology_node} onChange={e => setRecForm({ ...recForm, technology_node: e.target.value })} placeholder="e.g. 7nm" />
+                <select value={recForm.technology_node} onChange={e => setRecForm({ ...recForm, technology_node: e.target.value })}>
+                  <option value="">Select node...</option>
+                  {nodeOptions.map((node) => <option key={node} value={node}>{node}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Equipment type</label>
-                <input value={recForm.equipment_type} onChange={e => setRecForm({ ...recForm, equipment_type: e.target.value })} placeholder="e.g. ICP etcher" />
+                <select value={recForm.equipment_type} onChange={e => setRecForm({ ...recForm, equipment_type: e.target.value })}>
+                  <option value="">Select equipment type...</option>
+                  {equipmentTypeOptions.map((type) => <option key={type} value={type}>{type}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Target yield (%)</label>
@@ -158,13 +189,7 @@ function ProcessRecipesPage() {
             <button className="btn btn-ai" onClick={handleRecommend} disabled={recommending}>
               <FiCpu size={14} /> {recommending ? 'Generating...' : 'Recommend Recipe'}
             </button>
-            {recResult && (
-              <div style={{ marginTop: 16, background: '#0f172a', padding: 12, borderRadius: 8 }}>
-                <pre style={{ color: '#e2e8f0', fontSize: 12, overflow: 'auto', maxHeight: 360 }}>
-                  {JSON.stringify(recResult, null, 2)}
-                </pre>
-              </div>
-            )}
+            <AIResultDisplay result={recResult} loading={recommending} title="Recipe Recommendation" />
           </div>
         )}
 
@@ -175,7 +200,10 @@ function ProcessRecipesPage() {
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end' }}>
               <div className="form-group">
                 <label>Recipe ID</label>
-                <input value={optimizeId} onChange={e => setOptimizeId(e.target.value)} placeholder="e.g. 1" style={{ width: 120 }} />
+                <select value={optimizeId} onChange={e => setOptimizeId(e.target.value)} style={{ width: 180 }}>
+                  <option value="">Select recipe...</option>
+                  {recipeIdOptions.map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
               </div>
               <button className="btn btn-ai" onClick={handleOptimize} disabled={optimizing}>
                 <FiTrendingUp size={14} /> {optimizing ? 'Optimizing...' : 'Optimize Recipe'}

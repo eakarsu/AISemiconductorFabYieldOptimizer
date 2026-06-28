@@ -1,7 +1,106 @@
 import React from 'react';
 import { FiCpu, FiClock, FiCheckCircle, FiAlertTriangle, FiInfo } from 'react-icons/fi';
 
-function AIResultDisplay({ result, loading, title }) {
+function parseJsonLike(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+
+  const parseCandidate = (candidate) => {
+    const text = candidate.trim();
+    if (!/^[\[{]/.test(text)) return null;
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  };
+
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenced) {
+    const parsedFence = parseCandidate(fenced[1]);
+    if (parsedFence !== null) return parsedFence;
+  }
+
+  const unfenced = trimmed
+    .replace(/^```(?:json)?/i, '')
+    .replace(/```$/i, '')
+    .trim();
+  const directParsed = parseCandidate(unfenced);
+  if (directParsed !== null) return directParsed;
+
+  const start = unfenced.search(/[{\[]/);
+  if (start === -1) return value;
+  const opener = unfenced[start];
+  const closer = opener === '{' ? '}' : ']';
+  let depth = 0;
+  for (let i = start; i < unfenced.length; i += 1) {
+    if (unfenced[i] === opener) depth += 1;
+    if (unfenced[i] === closer) depth -= 1;
+    if (depth === 0) {
+      const parsedSlice = parseCandidate(unfenced.slice(start, i + 1));
+      if (parsedSlice !== null) return parsedSlice;
+      break;
+    }
+  }
+
+  return value;
+}
+
+function fallbackStructuredText(value) {
+  const text = String(value || '').trim();
+  const looksLikeJson = /^```(?:json)?/i.test(text) || /^[\[{]/.test(text.replace(/^```(?:json)?/i, '').trim());
+  if (looksLikeJson) {
+    return {
+      response_status: 'Structured output unavailable',
+      summary: 'The AI returned malformed structured data. The backend now generates a professional fallback report instead of exposing raw JSON. Restart the app if this message persists.',
+    };
+  }
+  return { response: text.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim() };
+}
+
+function normalizeResult(input) {
+  const parsed = parseJsonLike(input);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
+  const metadata = {
+    ...(parsed.feature ? { feature: parsed.feature } : {}),
+    ...(parsed.model ? { model: parsed.model } : {}),
+    ...(parsed.usage ? { usage: parsed.usage } : {}),
+  };
+
+  const nestedKeys = [
+    'result',
+    'analysis',
+    'prediction',
+    'optimization',
+    'recommendation',
+    'classification',
+    'digest',
+    'data',
+    'raw_response',
+    'raw',
+    'response',
+    'ai_response',
+    'AI Response',
+  ];
+  for (const key of nestedKeys) {
+    if (parsed[key] !== undefined && parsed[key] !== null) {
+      const nested = parseJsonLike(parsed[key]);
+      if (nested && typeof nested === 'object' && !Array.isArray(nested)) {
+        const normalizedNested = normalizeResult(nested);
+        if (normalizedNested && typeof normalizedNested === 'object' && !Array.isArray(normalizedNested)) {
+          return { ...normalizedNested, ...metadata };
+        }
+        return { ...nested, ...metadata };
+      }
+      if (['raw_response', 'raw', 'ai_response', 'AI Response'].includes(key) && typeof parsed[key] === 'string') {
+        return { ...fallbackStructuredText(parsed[key]), ...metadata };
+      }
+    }
+  }
+  return parsed;
+}
+
+function AIResultDisplay({ result, data, loading, title }) {
   if (loading) {
     return (
       <div className="ai-result-container ai-loading">
@@ -15,7 +114,9 @@ function AIResultDisplay({ result, loading, title }) {
     );
   }
 
-  if (!result) return null;
+  const normalized = normalizeResult(result ?? data);
+
+  if (!normalized) return null;
 
   const getSeverityClass = (val) => {
     if (!val) return '';
@@ -76,6 +177,8 @@ function AIResultDisplay({ result, loading, title }) {
         </div>
       );
     }
+    const parsed = parseJsonLike(val);
+    if (parsed !== val) return renderValue(key, parsed);
     return <span className={`ai-val ${getSeverityClass(val)}`}>{String(val)}</span>;
   };
 
@@ -83,7 +186,11 @@ function AIResultDisplay({ result, loading, title }) {
     return key.replace(/_/g, ' ').replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()).trim();
   };
 
-  const topLevelEntries = Object.entries(result).filter(([k]) => !['__v', '_id', 'id'].includes(k));
+  const displayData = typeof normalized === 'object' && !Array.isArray(normalized)
+    ? normalized
+    : { response: normalized };
+  const hiddenKeys = ['__v', '_id', 'id', 'request_id', 'generation_id'];
+  const topLevelEntries = Object.entries(displayData).filter(([k]) => !hiddenKeys.includes(k));
 
   return (
     <div className="ai-result-container ai-result-animate">

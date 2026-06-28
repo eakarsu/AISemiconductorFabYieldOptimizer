@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'wafer_lot_id', label: 'Wafer Lot ID', type: 'text', required: true },
@@ -127,6 +128,46 @@ function WaferDefectsPage() {
   };
 
   const severityColor = { critical: '#ef4444', major: '#f97316', minor: '#eab308', cosmetic: '#22c55e' };
+  const defectOptions = items.map((item) => ({
+    id: item.id || item._id,
+    label: `${item.id || item._id} - ${item.wafer_lot_id || 'Lot'} ${item.defect_type || 'defect'}`,
+    item,
+  })).filter((option) => option.id);
+  const layerOptions = Array.from(new Set([
+    ...items.map((item) => item.layer).filter(Boolean),
+    'Metal1',
+    'Gate',
+    'Poly',
+    'ILD',
+    'STI',
+  ]));
+  const processStepOptions = Array.from(new Set([
+    ...items.map((item) => item.process_step).filter(Boolean),
+    'PVD Deposition',
+    'CMP Polish',
+    'Lithography',
+    'Etch',
+    'Wet Clean',
+  ]));
+  const applyDefectRecord = (id) => {
+    const option = defectOptions.find((entry) => String(entry.id) === String(id));
+    const defect = option?.item;
+    setAiForm({
+      ...aiForm,
+      defect_id: id,
+      location_x: defect?.location_x ?? aiForm.location_x,
+      location_y: defect?.location_y ?? aiForm.location_y,
+      size_um: defect?.size_um ?? aiForm.size_um,
+      layer: defect?.layer || aiForm.layer,
+      process_step: defect?.process_step || aiForm.process_step,
+      description: defect?.description || aiForm.description,
+    });
+  };
+  const aiPresets = [
+    { label: 'Particle Metal', values: { defect_id: defectOptions[0]?.id || '', location_x: '125.4', location_y: '87.2', size_um: '0.35', layer: 'Metal1', process_step: 'PVD Deposition', description: 'Particle found after PVD deposition on Metal1 layer' } },
+    { label: 'Scratch CMP', values: { defect_id: defectOptions[1]?.id || '', location_x: '45.0', location_y: '150.0', size_um: '12.5', layer: 'Poly', process_step: 'CMP Polish', description: 'Linear scratch across polysilicon after CMP' } },
+    { label: 'Gate Bridge', values: { defect_id: defectOptions[2]?.id || '', location_x: '200.1', location_y: '45.8', size_um: '0.18', layer: 'Gate', process_step: 'Lithography', description: 'Bridging between gate features due to focus issue' } },
+  ];
 
   return (
     <div className="page">
@@ -150,13 +191,39 @@ function WaferDefectsPage() {
         {showAI && (
           <div className="ai-panel" style={{ marginBottom: 16 }}>
             <h3>AI Defect Classification (Text-Based)</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12 }}>
-              {['defect_id', 'location_x', 'location_y', 'size_um', 'layer', 'process_step', 'description'].map(k => (
+              <div className="form-group">
+                <label>Defect ID</label>
+                <select value={aiForm.defect_id} onChange={e => applyDefectRecord(e.target.value)}>
+                  <option value="">Select defect...</option>
+                  {defectOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </div>
+              {['location_x', 'location_y', 'size_um'].map(k => (
                 <div className="form-group" key={k}>
                   <label>{k.replace(/_/g, ' ')}</label>
                   <input value={aiForm[k]} onChange={e => setAiForm({ ...aiForm, [k]: e.target.value })} placeholder={k} />
                 </div>
               ))}
+              <div className="form-group">
+                <label>Layer</label>
+                <select value={aiForm.layer} onChange={e => setAiForm({ ...aiForm, layer: e.target.value })}>
+                  <option value="">Select layer...</option>
+                  {layerOptions.map((layer) => <option key={layer} value={layer}>{layer}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Process Step</label>
+                <select value={aiForm.process_step} onChange={e => setAiForm({ ...aiForm, process_step: e.target.value })}>
+                  <option value="">Select step...</option>
+                  {processStepOptions.map((step) => <option key={step} value={step}>{step}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Description</label>
+                <input value={aiForm.description} onChange={e => setAiForm({ ...aiForm, description: e.target.value })} placeholder="description" />
+              </div>
             </div>
             <button className="btn btn-ai" onClick={handleClassify} disabled={aiLoading}>
               <FiCpu size={14} /> {aiLoading ? 'Classifying...' : 'Classify'}

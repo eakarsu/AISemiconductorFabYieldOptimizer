@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'wafer_lot_id', label: 'Wafer Lot ID', type: 'text', required: true },
@@ -28,6 +29,7 @@ function RootCauseAnalysisPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState(null);
   const [aiForm, setAiForm] = useState({ wafer_lot_id: '', failure_mode: '', severity: '' });
+  const [waferLots, setWaferLots] = useState([]);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -39,6 +41,32 @@ function RootCauseAnalysisPage() {
   }, []);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
+
+  useEffect(() => {
+    api.get('/wafer-lots?limit=100')
+      .then((res) => setWaferLots(res.data.data || res.data || []))
+      .catch(() => setWaferLots([]));
+  }, []);
+
+  const lotOptions = Array.from(new Set([
+    ...waferLots.map((lot) => lot.lot_number || lot.wafer_lot_id).filter(Boolean),
+    ...items.map((item) => item.wafer_lot_id).filter(Boolean),
+  ]));
+  const failureModeOptions = Array.from(new Set([
+    ...items.map((item) => item.failure_mode).filter(Boolean),
+    'Particle contamination in Metal1',
+    'Overlay misalignment on gate layer',
+    'Etch undercut in poly gate',
+    'Film stress causing wafer bow',
+    'Metal contamination on interconnect',
+    'Contact open from etch stop',
+  ]));
+  const aiPresets = [
+    { label: 'Particle RCA', values: { wafer_lot_id: lotOptions[0] || 'LOT-2024-001', failure_mode: 'Particle contamination in Metal1', severity: 'high' } },
+    { label: 'Overlay Excursion', values: { wafer_lot_id: lotOptions[1] || 'LOT-2024-006', failure_mode: 'Overlay misalignment on gate layer', severity: 'critical' } },
+    { label: 'Etch Drift', values: { wafer_lot_id: lotOptions[2] || 'LOT-2024-002', failure_mode: 'Etch undercut in poly gate', severity: 'high' } },
+    { label: 'Film Stress', values: { wafer_lot_id: lotOptions[3] || 'LOT-2024-009', failure_mode: 'Film stress causing wafer bow', severity: 'medium' } },
+  ];
 
   const handleCreate = async (data) => {
     try { await api.post('/root-cause-analysis', data); toast.success('Analysis created'); fetchItems(); }
@@ -86,14 +114,21 @@ function RootCauseAnalysisPage() {
         {showAI && (
           <div className="ai-panel">
             <h3>AI Root Cause Analysis</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row">
               <div className="form-group">
                 <label>Wafer Lot ID</label>
-                <input value={aiForm.wafer_lot_id} onChange={(e) => setAiForm({ ...aiForm, wafer_lot_id: e.target.value })} placeholder="e.g. LOT-001" />
+                <select value={aiForm.wafer_lot_id} onChange={(e) => setAiForm({ ...aiForm, wafer_lot_id: e.target.value })}>
+                  <option value="">Select lot...</option>
+                  {lotOptions.map((lot) => <option key={lot} value={lot}>{lot}</option>)}
+                </select>
               </div>
               <div className="form-group" style={{ flex: 2 }}>
                 <label>Failure Mode</label>
-                <input value={aiForm.failure_mode} onChange={(e) => setAiForm({ ...aiForm, failure_mode: e.target.value })} placeholder="Describe the failure mode..." />
+                <select value={aiForm.failure_mode} onChange={(e) => setAiForm({ ...aiForm, failure_mode: e.target.value })}>
+                  <option value="">Select failure mode...</option>
+                  {failureModeOptions.map((mode) => <option key={mode} value={mode}>{mode}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Severity</label>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FiX, FiEdit2, FiTrash2, FiSave, FiXCircle } from 'react-icons/fi';
 
-function DetailModal({ item, fields, onClose, onUpdate, onDelete, title }) {
+function DetailModal({ item, fields, onClose, onUpdate, onDelete, title, extraActions = [] }) {
   const [editing, setEditing] = useState(false);
   const [formData, setFormData] = useState({ ...item });
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -102,6 +102,16 @@ function DetailModal({ item, fields, onClose, onUpdate, onDelete, title }) {
                 </>
               ) : (
                 <>
+                  {extraActions.map((action) => (
+                    <button
+                      key={action.label}
+                      className={`btn ${action.variant || 'btn-secondary'}`}
+                      onClick={action.onClick}
+                      disabled={action.disabled}
+                    >
+                      {action.icon} {action.label}
+                    </button>
+                  ))}
                   <button className="btn btn-primary" onClick={() => setEditing(true)}>
                     <FiEdit2 size={14} /> Edit
                   </button>

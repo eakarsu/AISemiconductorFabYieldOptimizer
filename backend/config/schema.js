@@ -314,6 +314,140 @@ const initializeDatabase = async () => {
       )
     `);
 
+    // Production audit trail
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS audit_trail (
+        id SERIAL PRIMARY KEY,
+        event_type VARCHAR(100),
+        entity_type VARCHAR(100),
+        entity_ref VARCHAR(255),
+        actor VARCHAR(255),
+        severity VARCHAR(50),
+        summary TEXT,
+        before_state JSONB,
+        after_state JSONB,
+        previous_hash VARCHAR(128),
+        audit_hash VARCHAR(128),
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+    await client.query(`ALTER TABLE audit_trail ADD COLUMN IF NOT EXISTS previous_hash VARCHAR(128)`);
+    await client.query(`ALTER TABLE audit_trail ADD COLUMN IF NOT EXISTS audit_hash VARCHAR(128)`);
+
+    // Operational notifications
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        channel VARCHAR(100),
+        recipient VARCHAR(255),
+        subject VARCHAR(255),
+        message TEXT,
+        priority VARCHAR(50),
+        status VARCHAR(50) DEFAULT 'queued',
+        related_entity VARCHAR(255),
+        scheduled_at TIMESTAMP,
+        sent_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
+    // Background AI job queue
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS ai_jobs (
+        id SERIAL PRIMARY KEY,
+        job_type VARCHAR(100),
+        entity_ref VARCHAR(255),
+        status VARCHAR(50) DEFAULT 'queued',
+        priority VARCHAR(50),
+        model VARCHAR(100),
+        input_summary TEXT,
+        result_summary TEXT,
+        attempts INTEGER DEFAULT 0,
+        last_error TEXT,
+        queued_at TIMESTAMP DEFAULT NOW(),
+        started_at TIMESTAMP,
+        completed_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
+    // External integration connectors
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS integration_connectors (
+        id SERIAL PRIMARY KEY,
+        connector_name VARCHAR(255),
+        connector_type VARCHAR(100),
+        endpoint_url TEXT,
+        auth_mode VARCHAR(100),
+        status VARCHAR(50) DEFAULT 'configured',
+        last_sync_at TIMESTAMP,
+        next_sync_at TIMESTAMP,
+        owner VARCHAR(255),
+        health_score FLOAT,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
+    // Model registry and governance
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS model_registry (
+        id SERIAL PRIMARY KEY,
+        model_name VARCHAR(255),
+        use_case VARCHAR(255),
+        provider VARCHAR(100),
+        version VARCHAR(100),
+        status VARCHAR(50) DEFAULT 'candidate',
+        validation_score FLOAT,
+        drift_status VARCHAR(100),
+        owner VARCHAR(255),
+        approved_by VARCHAR(255),
+        approved_at TIMESTAMP,
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
+    // Approval workflow queue
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS approval_queue (
+        id SERIAL PRIMARY KEY,
+        request_type VARCHAR(100),
+        entity_ref VARCHAR(255),
+        requested_by VARCHAR(255),
+        approver VARCHAR(255),
+        status VARCHAR(50) DEFAULT 'pending',
+        risk_level VARCHAR(50),
+        summary TEXT,
+        decision_notes TEXT,
+        due_at TIMESTAMP,
+        decided_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
+    // Fine-grained RBAC permission matrix
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS role_permissions (
+        id SERIAL PRIMARY KEY,
+        role_name VARCHAR(100),
+        module_key VARCHAR(120),
+        permission_action VARCHAR(80),
+        access_level VARCHAR(80),
+        scope VARCHAR(120),
+        status VARCHAR(50) DEFAULT 'active',
+        notes TEXT,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP
+      )
+    `);
+
     await client.query('COMMIT');
     console.log('All database tables initialized successfully');
   } catch (error) {

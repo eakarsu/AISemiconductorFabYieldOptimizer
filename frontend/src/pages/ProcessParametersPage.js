@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'recipe_id', label: 'Recipe ID', type: 'text', required: true },
@@ -28,12 +29,17 @@ function ProcessParametersPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState(null);
   const [aiForm, setAiForm] = useState({ process_step: '', equipment_id: '', target_yield: '95' });
+  const [equipmentInventory, setEquipmentInventory] = useState([]);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get('/process-parameters');
-      setItems(res.data.data || res.data || []);
+      const [paramsRes, equipmentRes] = await Promise.all([
+        api.get('/process-parameters?limit=100'),
+        api.get('/equipment-inventory?limit=100'),
+      ]);
+      setItems(paramsRes.data.data || paramsRes.data || []);
+      setEquipmentInventory(equipmentRes.data.data || equipmentRes.data || []);
     } catch (err) {
       toast.error('Failed to fetch process parameters');
     } finally {
@@ -78,7 +84,20 @@ function ProcessParametersPage() {
     setAiLoading(true);
     setAiResult(null);
     try {
-      const res = await api.post('/process-parameters/optimize', aiForm);
+      const matchingParameters = getMatchingParameters(aiForm.process_step, aiForm.equipment_id);
+      const selectedEquipment = equipmentInventory.find((eq) => (
+        String(eq.serial_number) === String(aiForm.equipment_id)
+        || String(eq.id) === String(aiForm.equipment_id)
+      ));
+      const res = await api.post('/process-parameters/optimize', {
+        ...aiForm,
+        current_parameters: matchingParameters,
+        equipment_details: selectedEquipment || null,
+        constraints: {
+          source: 'process_parameters',
+          note: 'Use current target, lower, and upper control limits from PostgreSQL rows.',
+        },
+      });
       setAiResult(res.data.data || res.data);
       toast.success('Optimization complete');
     } catch (err) {
@@ -87,6 +106,73 @@ function ProcessParametersPage() {
       setAiLoading(false);
     }
   };
+
+  const processStepOptions = Array.from(new Set([
+    ...items.map((item) => item.process_step).filter(Boolean),
+    'EUV Lithography',
+    'Poly Etch',
+    'CVD Deposition',
+    'CMP Polish',
+    'Ion Implantation',
+      'Wet Clean',
+  ]));
+
+  const getMatchingParameters = (processStep, equipmentId) => {
+    const byStep = items.filter((item) => (
+      !processStep || String(item.process_step).toLowerCase() === String(processStep).toLowerCase()
+    ));
+    const byStepAndEquipment = byStep.filter((item) => (
+      !equipmentId || String(item.equipment_id) === String(equipmentId)
+    ));
+    const selectedRows = byStepAndEquipment.length > 0 ? byStepAndEquipment : byStep;
+    return selectedRows.map((item) => ({
+      recipe_id: item.recipe_id,
+      parameter_name: item.parameter_name,
+      current_value: item.target_value,
+      lower_limit: item.lower_limit,
+      upper_limit: item.upper_limit,
+      unit: item.unit,
+      process_step: item.process_step,
+      equipment_id: item.equipment_id,
+      measurement_frequency: item.measurement_frequency,
+    }));
+  };
+
+  const getEquipmentForStep = (processStep, fallbackHint) => {
+    const exactRow = items.find((item) => (
+      String(item.process_step).toLowerCase() === String(processStep).toLowerCase()
+      && item.equipment_id
+    ));
+    if (exactRow?.equipment_id) return exactRow.equipment_id;
+
+    const hint = String(fallbackHint || processStep).toLowerCase();
+    const equipment = equipmentInventory.find((eq) => (
+      [eq.serial_number, eq.equipment_name, eq.equipment_type, eq.manufacturer, eq.model_number]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(hint))
+    ));
+    return equipment?.serial_number || '';
+  };
+
+  const equipmentOptions = Array.from(new Set(
+    items
+      .filter((item) => (
+        !aiForm.process_step
+        || String(item.process_step).toLowerCase() === String(aiForm.process_step).toLowerCase()
+      ))
+      .map((item) => item.equipment_id)
+      .filter(Boolean)
+  ));
+  const allEquipmentOptions = Array.from(new Set([
+    ...equipmentOptions,
+    ...items.map((item) => item.equipment_id).filter(Boolean),
+    ...equipmentInventory.map((eq) => eq.serial_number).filter(Boolean),
+  ]));
+  const aiPresets = [
+    { label: 'Lithography Yield Push', values: { process_step: 'EUV Lithography', equipment_id: getEquipmentForStep('EUV Lithography', 'litho') || 'ASML-LITHO-001', target_yield: '96' } },
+    { label: 'Etch CD Recovery', values: { process_step: 'Poly Etch', equipment_id: getEquipmentForStep('Poly Etch', 'etch') || 'LAM-ETCH-001', target_yield: '94' } },
+    { label: 'CMP Uniformity', values: { process_step: 'CMP Polish', equipment_id: getEquipmentForStep('CMP Polish', 'cmp') || 'EBR-CMP-001', target_yield: '95' } },
+  ];
 
   return (
     <div className="page">
@@ -108,14 +194,31 @@ function ProcessParametersPage() {
         {showAI && (
           <div className="ai-panel">
             <h3>AI Parameter Optimization</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row">
               <div className="form-group">
                 <label>Process Step</label>
-                <input value={aiForm.process_step} onChange={(e) => setAiForm({ ...aiForm, process_step: e.target.value })} placeholder="e.g. lithography" />
+                <select
+                  value={aiForm.process_step}
+                  onChange={(e) => {
+                    const processStep = e.target.value;
+                    setAiForm({
+                      ...aiForm,
+                      process_step: processStep,
+                      equipment_id: getEquipmentForStep(processStep, processStep),
+                    });
+                  }}
+                >
+                  <option value="">Select process step...</option>
+                  {processStepOptions.map((step) => <option key={step} value={step}>{step}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Equipment ID</label>
-                <input value={aiForm.equipment_id} onChange={(e) => setAiForm({ ...aiForm, equipment_id: e.target.value })} placeholder="e.g. EQP-001" />
+                <select value={aiForm.equipment_id} onChange={(e) => setAiForm({ ...aiForm, equipment_id: e.target.value })}>
+                  <option value="">Select equipment...</option>
+                  {allEquipmentOptions.map((eq) => <option key={eq} value={eq}>{eq}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Target Yield (%)</label>

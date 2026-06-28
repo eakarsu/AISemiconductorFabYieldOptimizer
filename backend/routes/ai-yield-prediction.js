@@ -5,7 +5,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const authMiddleware = require('../middleware/auth');
 
-const MODEL = process.env.OPENROUTER_MODEL || 'anthropic/claude-3-5-sonnet-20241022';
+const MODEL = String(process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini').replace(/^["']|["']$/g, '');
 // TODO: configure credentials — set process.env.OPENROUTER_API_KEY
 
 async function callLLM(systemPrompt, userPrompt) {

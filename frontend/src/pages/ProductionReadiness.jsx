@@ -1,13 +1,207 @@
 import React, { useMemo, useState } from 'react';
-const features = ["Yield Prediction Model","Root Cause Analysis AI","Process Recipe Optimization","Defect Rate Prediction","Equipment Health Forecast","Recipe Recommendation AI","Real-Time SPC Charting","SECS/GEM Connector","Equipment Calibration Tracking","MES ERP Integration","Alerting Notifications","Sensitive Recipe RBAC","Reticle Pod Queue","Shift Log Digest","War Room Readiness"];
-const statuses = ['Open','Review','Queued','Approval pending','Urgent','Exception','Completed'];
-const priorities = ['High','Medium','Low','Urgent'];
-function recordsFor(feature) { return Array.from({ length: 15 }, (_, index) => ({ id: feature.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + (index + 1), name: feature + ' ' + ['intake review','policy validation','evidence check','missing documentation request','approval routing','connector follow-up','SLA escalation','risk exception review','stakeholder update task','readiness check','credential or source blocker','audit evidence packet','financial impact review','manager signoff','completed sample'][index], status: statuses[index % statuses.length], owner: index % 5 === 0 ? 'Operations Lead' : index % 3 === 0 ? 'Specialist Reviewer' : 'Operations Analyst', dueDate: '2026-06-' + String(7 + index).padStart(2, '0'), priority: priorities[index % priorities.length] })); }
-function ReadinessRows() { return Array.from({ length: 15 }, (_, index) => ({ id: 'ready-' + (index + 1), name: ['Enterprise identity access','Connector operations center','Audit export center','Notification delivery ledger','Observability runbook','Release test harness','Production gap workspace','Credential readiness','Role mapping','Webhook retry queue','Data retention control','Evidence packet export','Browser smoke check','API health check','Launch approval gate'][index], status: index % 7 === 0 ? 'Blocked' : index % 5 === 0 ? 'Needs setup' : index % 3 === 0 ? 'Queued' : 'Done', owner: index % 4 === 0 ? 'Platform Lead' : 'Operations Lead', evidence: 'AI Semiconductor Fab Yield Optimizer readiness evidence ' + (index + 1), nextAction: index % 7 === 0 ? 'Add credentials or approval owner' : 'Keep evidence current and monitor exceptions' })); }
-const card = { background: '#fff', border: '1px solid #d8dee8', borderRadius: 8, padding: 16, boxShadow: '0 1px 2px rgba(15,23,42,.06)' };
-const th = { textAlign: 'left', padding: 10, background: '#f8fafc', borderBottom: '1px solid #e2e8f0' };
-const td = { padding: 10, borderBottom: '1px solid #edf2f7', verticalAlign: 'top' };
-export default function ProductionReadiness() {
- const [selected, setSelected] = useState(features[0]); const rows = useMemo(() => ReadinessRows(), [selected]);
- return <div style={{ padding: 24, background: '#f6f8fb', minHeight: '100vh' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', marginBottom: 18 }}><div><div style={{ color: '#475569', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>Production Hardening</div><h1 style={{ margin: '4px 0', color: '#0f172a' }}>Production Readiness</h1><p style={{ margin: 0, color: '#475569' }}>Prior-authorization-style workspace for AI Semiconductor Fab Yield Optimizer: subfeatures, queues, owners, controls, evidence, and audit-ready records.</p></div><div style={{ ...card, minWidth: 180 }}><strong>{rows.length}</strong><div style={{ color: '#64748b' }}>items shown</div></div></div>{false && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10, marginBottom: 18 }}>{features.map((feature) => <button key={feature} onClick={() => setSelected(feature)} style={{ ...card, textAlign: 'left', cursor: 'pointer', borderColor: selected === feature ? '#2563eb' : '#d8dee8' }}><strong>{feature}</strong><div style={{ color: '#64748b', marginTop: 6 }}>15 records with work queue, controls, and audit evidence</div></button>)}</div>}<div style={card}><h2 style={{ marginTop: 0 }}>{"Production Controls"}</h2><div style={{ overflowX: 'auto' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}><thead><tr><th style={th}>Name</th><th style={th}>Status</th><th style={th}>Owner</th><th style={th}>Due / Evidence</th><th style={th}>Priority / Next Action</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id}><td style={td}>{row.name}</td><td style={td}>{row.status}</td><td style={td}>{row.owner}</td><td style={td}>{row.dueDate || row.evidence}</td><td style={td}>{row.priority || row.nextAction}</td></tr>)}</tbody></table></div></div></div>;
+import { FiCheckCircle, FiRefreshCw, FiShield, FiTarget } from 'react-icons/fi';
+import Navbar from '../components/Navbar';
+import DetailModal from '../components/DetailModal';
+
+const features = [
+  'Yield Prediction Model',
+  'Root Cause Analysis AI',
+  'Process Recipe Optimization',
+  'Defect Rate Prediction',
+  'Equipment Health Forecast',
+  'Recipe Recommendation AI',
+  'Real-Time SPC Charting',
+  'SECS/GEM Connector',
+  'Equipment Calibration Tracking',
+  'MES ERP Integration',
+  'Alerting Notifications',
+  'Sensitive Recipe RBAC',
+  'Reticle Pod Queue',
+  'Shift Log Digest',
+  'War Room Readiness',
+];
+
+const readinessNames = [
+  'Enterprise identity access',
+  'Connector operations center',
+  'Audit export center',
+  'Notification delivery ledger',
+  'Observability runbook',
+  'Release test harness',
+  'Production gap workspace',
+  'Credential readiness',
+  'Role mapping',
+  'Webhook retry queue',
+  'Data retention control',
+  'Evidence packet export',
+  'Browser smoke check',
+  'API health check',
+  'Launch approval gate',
+];
+
+const fields = [
+  { key: 'name', label: 'Name', type: 'text' },
+  { key: 'feature', label: 'Feature', type: 'select', options: features },
+  { key: 'status', label: 'Status', type: 'select', options: ['Blocked', 'Needs setup', 'Queued', 'Done'] },
+  { key: 'owner', label: 'Owner', type: 'text' },
+  { key: 'evidence', label: 'Evidence', type: 'textarea' },
+  { key: 'nextAction', label: 'Next Action', type: 'textarea' },
+  { key: 'control', label: 'Control', type: 'text' },
+  { key: 'risk', label: 'Risk', type: 'select', options: ['Critical', 'High', 'Medium', 'Low'] },
+];
+
+function createRows() {
+  return readinessNames.map((name, index) => ({
+    id: `ready-${index + 1}`,
+    name,
+    feature: features[index % features.length],
+    status: index % 7 === 0 ? 'Blocked' : index % 5 === 0 ? 'Needs setup' : index % 3 === 0 ? 'Queued' : 'Done',
+    owner: index % 4 === 0 ? 'Platform Lead' : index % 3 === 0 ? 'Fab Ops Lead' : 'Operations Lead',
+    evidence: `AI Semiconductor Fab Yield Optimizer readiness evidence ${index + 1}`,
+    nextAction: index % 7 === 0 ? 'Add credentials or approval owner' : 'Keep evidence current and monitor exceptions',
+    control: ['Access', 'Integration', 'Audit', 'Notification', 'Runbook'][index % 5],
+    risk: ['Critical', 'High', 'Medium', 'Low'][index % 4],
+  }));
 }
+
+function ProductionReadiness() {
+  const [items, setItems] = useState(createRows);
+  const [selectedFeature, setSelectedFeature] = useState('All');
+  const [selected, setSelected] = useState(null);
+
+  const rows = useMemo(() => (
+    selectedFeature === 'All'
+      ? items
+      : items.filter((item) => item.feature === selectedFeature)
+  ), [items, selectedFeature]);
+
+  const summary = useMemo(() => ({
+    total: items.length,
+    blocked: items.filter((item) => item.status === 'Blocked').length,
+    queued: items.filter((item) => item.status === 'Queued' || item.status === 'Needs setup').length,
+    done: items.filter((item) => item.status === 'Done').length,
+  }), [items]);
+
+  const handleUpdate = async (id, data) => {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, ...data } : item)));
+    setSelected(null);
+  };
+
+  const handleDelete = async (id) => {
+    setItems((current) => current.filter((item) => item.id !== id));
+    setSelected(null);
+  };
+
+  const resetRows = () => {
+    setItems(createRows());
+    setSelectedFeature('All');
+    setSelected(null);
+  };
+
+  return (
+    <div className="page">
+      <Navbar title="Production Readiness" />
+      <div className="page-content">
+        <div className="page-toolbar">
+          <div>
+            <h2>Production Readiness</h2>
+            <p>Production controls, owners, evidence, and launch blockers for the semiconductor fab optimizer.</p>
+          </div>
+          <div className="toolbar-actions">
+            <button className="btn btn-ghost" onClick={resetRows}>
+              <FiRefreshCw size={14} /> Reset
+            </button>
+          </div>
+        </div>
+
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="stat-icon blue"><FiTarget /></div>
+            <div>
+              <div className="stat-value">{summary.total}</div>
+              <div className="stat-label">Readiness Items</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon rose"><FiShield /></div>
+            <div>
+              <div className="stat-value">{summary.blocked}</div>
+              <div className="stat-label">Blocked</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon amber"><FiRefreshCw /></div>
+            <div>
+              <div className="stat-value">{summary.queued}</div>
+              <div className="stat-label">Queued / Setup</div>
+            </div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon emerald"><FiCheckCircle /></div>
+            <div>
+              <div className="stat-value">{summary.done}</div>
+              <div className="stat-label">Done</div>
+            </div>
+          </div>
+        </div>
+
+        <div className="ai-panel">
+          <h3>Feature Scope</h3>
+          <div className="ai-preset-buttons">
+            {['All', ...features].map((feature) => (
+              <button
+                key={feature}
+                className={`ai-preset-button ${selectedFeature === feature ? 'active' : ''}`}
+                onClick={() => setSelectedFeature(feature)}
+              >
+                {feature}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Feature</th>
+                <th>Status</th>
+                <th>Owner</th>
+                <th>Risk</th>
+                <th>Next Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0 ? (
+                <tr><td colSpan={6} className="empty-row">No readiness items found</td></tr>
+              ) : rows.map((row) => (
+                <tr key={row.id} className="clickable-row" onClick={() => setSelected(row)}>
+                  <td>{row.name}</td>
+                  <td>{row.feature}</td>
+                  <td><span className={`status-dot status-${row.status.toLowerCase().replace(/\s+/g, '_')}`}>{row.status}</span></td>
+                  <td>{row.owner}</td>
+                  <td><span className="badge badge-info">{row.risk}</span></td>
+                  <td>{row.nextAction}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selected && (
+        <DetailModal
+          item={selected}
+          fields={fields}
+          onClose={() => setSelected(null)}
+          onUpdate={handleUpdate}
+          onDelete={handleDelete}
+          title="Production Readiness Details"
+        />
+      )}
+    </div>
+  );
+}
+
+export default ProductionReadiness;

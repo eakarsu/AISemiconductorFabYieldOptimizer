@@ -6,6 +6,7 @@ import Navbar from '../components/Navbar';
 import DetailModal from '../components/DetailModal';
 import NewItemModal from '../components/NewItemModal';
 import AIResultDisplay from '../components/AIResultDisplay';
+import AIPresetButtons from '../components/AIPresetButtons';
 
 const fields = [
   { key: 'wafer_lot_id', label: 'Wafer Lot ID', type: 'text', required: true },
@@ -27,6 +28,7 @@ function YieldPredictionsPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiResult, setAiResult] = useState(null);
   const [aiForm, setAiForm] = useState({ wafer_lot_id: '', prediction_type: '' });
+  const [waferLots, setWaferLots] = useState([]);
 
   const fetchItems = useCallback(async () => {
     setLoading(true);
@@ -41,6 +43,22 @@ function YieldPredictionsPage() {
   }, []);
 
   useEffect(() => { fetchItems(); }, [fetchItems]);
+
+  useEffect(() => {
+    api.get('/wafer-lots?limit=100')
+      .then((res) => setWaferLots(res.data.data || res.data || []))
+      .catch(() => setWaferLots([]));
+  }, []);
+
+  const lotOptions = Array.from(new Set([
+    ...waferLots.map((lot) => lot.lot_number || lot.wafer_lot_id).filter(Boolean),
+    ...items.map((item) => item.wafer_lot_id).filter(Boolean),
+  ]));
+  const aiPresets = [
+    { label: 'Critical Logic Lot', values: { wafer_lot_id: lotOptions[0] || 'LOT-2024-001', prediction_type: 'hybrid' } },
+    { label: 'Memory ML Forecast', values: { wafer_lot_id: lotOptions[1] || 'LOT-2024-002', prediction_type: 'ml_model' } },
+    { label: 'Stable Statistical Lot', values: { wafer_lot_id: lotOptions[2] || 'LOT-2024-003', prediction_type: 'statistical' } },
+  ];
 
   const handleCreate = async (data) => {
     try {
@@ -98,10 +116,14 @@ function YieldPredictionsPage() {
         {showAI && (
           <div className="ai-panel">
             <h3>AI Yield Prediction</h3>
+            <AIPresetButtons presets={aiPresets} onApply={(values) => setAiForm({ ...aiForm, ...values })} />
             <div className="ai-form-row">
               <div className="form-group">
                 <label>Wafer Lot ID</label>
-                <input value={aiForm.wafer_lot_id} onChange={(e) => setAiForm({ ...aiForm, wafer_lot_id: e.target.value })} placeholder="e.g. LOT-001" />
+                <select value={aiForm.wafer_lot_id} onChange={(e) => setAiForm({ ...aiForm, wafer_lot_id: e.target.value })}>
+                  <option value="">Select lot...</option>
+                  {lotOptions.map((lot) => <option key={lot} value={lot}>{lot}</option>)}
+                </select>
               </div>
               <div className="form-group">
                 <label>Prediction Type</label>

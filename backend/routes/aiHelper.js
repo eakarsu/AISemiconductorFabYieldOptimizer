@@ -2,7 +2,12 @@ const axios = require('axios');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
-async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null) {
+async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null, options = {}) {
+  const apiKey = process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error('OPENROUTER_API_KEY is not configured');
+  }
+  const model = String(process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini').replace(/^["']|["']$/g, '');
   const messages = [{ role: 'system', content: systemPrompt }];
 
   if (imageBase64) {
@@ -18,13 +23,13 @@ async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null) {
   }
 
   const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
-    model: 'anthropic/claude-3-5-sonnet-20241022',
+    model,
     messages,
     temperature: 0.7,
-    max_tokens: 2000,
+    max_tokens: options.max_tokens || 2000,
   }, {
     headers: {
-      'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY}`,
+      'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': process.env.CLIENT_URL || 'http://localhost:3000',
       'X-Title': 'Semiconductor Fab Yield Optimizer',
@@ -40,31 +45,40 @@ async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null) {
  * 3. Extract first {...} or [...] substring
  */
 function parseAIJson(raw) {
+  if (typeof raw !== 'string') return raw && typeof raw === 'object' ? raw : null;
+  const trimmed = raw.trim();
+
   // Strategy 1: direct parse
   try {
-    return JSON.parse(raw);
+    return JSON.parse(trimmed);
   } catch (_) {}
 
   // Strategy 2: markdown code block extraction
-  const mdMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const mdMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (mdMatch) {
     try {
       return JSON.parse(mdMatch[1].trim());
     } catch (_) {}
   }
 
+  // Strategy 2b: markdown opening fence without closing fence
+  const unfenced = trimmed.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+  try {
+    return JSON.parse(unfenced);
+  } catch (_) {}
+
   // Strategy 3: find first balanced { or [
-  const start = raw.search(/[{\[]/);
+  const start = unfenced.search(/[{\[]/);
   if (start !== -1) {
-    const opener = raw[start];
+    const opener = unfenced[start];
     const closer = opener === '{' ? '}' : ']';
     let depth = 0;
-    for (let i = start; i < raw.length; i++) {
-      if (raw[i] === opener) depth++;
-      if (raw[i] === closer) depth--;
+    for (let i = start; i < unfenced.length; i++) {
+      if (unfenced[i] === opener) depth++;
+      if (unfenced[i] === closer) depth--;
       if (depth === 0) {
         try {
-          return JSON.parse(raw.slice(start, i + 1));
+          return JSON.parse(unfenced.slice(start, i + 1));
         } catch (_) {
           break;
         }
