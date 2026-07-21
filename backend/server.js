@@ -4,7 +4,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const { initializeDatabase } = require('./config/schema');
+const { verifyDatabase } = require('./config/schema');
 const authMiddleware = require('./middleware/auth');
 const auditLogger = require('./middleware/auditLogger');
 
@@ -28,6 +28,10 @@ app.get('/api/health', (req, res) => {
 // Mount auth routes (public)
 const authRoute = require('./routes/auth');
 app.use('/api/auth', authRoute);
+app.use('/api/fab-workflow', authMiddleware, auditLogger, require('./routes/fabInvestigations'));
+app.use(/^\/api\/(?:gap-|ai(?:\/|$)|ai-)/, authMiddleware, (req, res) => res.status(503).json({
+  error: 'Generated AI and gap routes are quarantined; use /api/fab-workflow', retryable: false,
+}));
 // === Batch 07 Gaps & Frontend Mounts ===
 app.use('/api/gap-no-yieldprediction-modeldriven', require('./routes/gap-no-yieldprediction-modeldriven'));
 app.use('/api/gap-no-rootcauseanalysis-ai-only-manual-records', require('./routes/gap-no-rootcauseanalysis-ai-only-manual-records'));
@@ -51,7 +55,7 @@ app.use('/api/reticle-pod-queue', authMiddleware, auditLogger, require('./routes
 // Mount all other route files with auth middleware
 const fs = require('fs');
 const routesDir = path.join(__dirname, 'routes');
-const excludeFiles = ['aiHelper.js', 'auth.js', 'customViews.js', 'customFeatureRunner.js'];
+const excludeFiles = ['aiHelper.js', 'auth.js', 'customViews.js', 'customFeatureRunner.js', 'fabInvestigations.js'];
 if (fs.existsSync(routesDir)) {
   fs.readdirSync(routesDir).forEach((file) => {
     if (file.endsWith('.js') && !excludeFiles.includes(file)) {
@@ -83,7 +87,7 @@ app.use((req, res) => {
 // Initialize database and start server
 const startServer = async () => {
   try {
-    await initializeDatabase();
+    await verifyDatabase();
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
     });

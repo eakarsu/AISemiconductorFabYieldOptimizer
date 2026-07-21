@@ -1,5 +1,7 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
+if (process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') throw new Error('Set ALLOW_DESTRUCTIVE_SEED=true to run the destructive seed explicitly');
+if (!process.env.SEED_ADMIN_PASSWORD || process.env.SEED_ADMIN_PASSWORD.length < 12) throw new Error('SEED_ADMIN_PASSWORD must contain at least 12 characters');
 
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
@@ -43,7 +45,7 @@ async function seed() {
     // 1. Users
     // ---------------------------------------------------------------
     console.log('Seeding users...');
-    const hashedPassword = await bcrypt.hash('password123', 10);
+    const hashedPassword = await bcrypt.hash(process.env.SEED_ADMIN_PASSWORD, 12);
     await client.query(
       `INSERT INTO users (username, email, password_hash, role)
        VALUES ($1, $2, $3, $4)`,

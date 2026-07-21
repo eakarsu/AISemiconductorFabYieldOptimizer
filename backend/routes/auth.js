@@ -3,17 +3,18 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
+const { jwtSecret } = require('../config/security');
+const authenticateToken = require('../middleware/auth');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'semiconductor-fab-secret-key';
 const SALT_ROUNDS = 10;
 
 // POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
-    const { username, email, password, role } = req.body;
+    const { username, email, password } = req.body;
 
-    if (!username || !email || !password) {
-      return res.status(400).json({ error: 'Username, email, and password are required' });
+    if (!username || !email || !password || password.length < 12) {
+      return res.status(400).json({ error: 'Username, email, and a password of at least 12 characters are required' });
     }
 
     const existingUser = await pool.query(
@@ -31,13 +32,13 @@ router.post('/register', async (req, res) => {
       `INSERT INTO users (username, email, password_hash, role, created_at)
        VALUES ($1, $2, $3, $4, NOW())
        RETURNING id, username, email, role, created_at`,
-      [username, email, hashedPassword, role || 'operator']
+      [username, email, hashedPassword, 'operator']
     );
 
     const user = result.rows[0];
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role },
-      JWT_SECRET,
+      jwtSecret,
       { expiresIn: '24h' }
     );
 
@@ -75,7 +76,7 @@ router.post('/login', async (req, res) => {
 
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role },
-      JWT_SECRET,
+      jwtSecret,
       { expiresIn: '24h' }
     );
 
@@ -87,6 +88,10 @@ router.post('/login', async (req, res) => {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+router.get('/me', authenticateToken, (req, res) => {
+  res.json({ user: req.user });
 });
 
 module.exports = router;

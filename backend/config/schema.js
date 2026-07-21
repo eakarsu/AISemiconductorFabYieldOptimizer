@@ -460,3 +460,10 @@ const initializeDatabase = async () => {
 };
 
 module.exports = { initializeDatabase };
+
+const verifyDatabase = async () => {
+  const result = await pool.query("SELECT to_regclass('public.fab_investigations') AS workflow_table");
+  if (!result.rows[0].workflow_table) throw new Error('Database migrations are required; run ./scripts/migrate.sh');
+};
+
+module.exports = { initializeDatabase, verifyDatabase };
