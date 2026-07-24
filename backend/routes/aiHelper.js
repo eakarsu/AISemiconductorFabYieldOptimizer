@@ -3,11 +3,10 @@ const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
 async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null, options = {}) {
-  const apiKey = process.env.OPENROUTER_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY is not configured');
-  }
-  const model = String(process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini').replace(/^["']|["']$/g, '');
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const model = String(process.env.OPENROUTER_MODEL || '').replace(/^["']|["']$/g, '');
+  const baseUrl = String(process.env.OPENROUTER_BASE_URL || '').replace(/\/$/, '');
+  if (!apiKey || !model || !baseUrl) throw new Error('OpenRouter runtime configuration is required');
   const messages = [{ role: 'system', content: systemPrompt }];
 
   if (imageBase64) {
@@ -22,7 +21,7 @@ async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null, opt
     messages.push({ role: 'user', content: userMessage });
   }
 
-  const response = await axios.post('https://openrouter.ai/api/v1/chat/completions', {
+  const response = await axios.post(`${baseUrl}/chat/completions`, {
     model,
     messages,
     temperature: 0.7,
@@ -35,7 +34,9 @@ async function callOpenRouter(systemPrompt, userMessage, imageBase64 = null, opt
       'X-Title': 'Semiconductor Fab Yield Optimizer',
     },
   });
-  return response.data.choices[0].message.content;
+  const content = String(response.data?.choices?.[0]?.message?.content || '').trim();
+  if (!content) throw new Error('OpenRouter returned empty content');
+  return content;
 }
 
 /**
