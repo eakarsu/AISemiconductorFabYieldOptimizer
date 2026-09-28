@@ -67,7 +67,7 @@ function LoginPage() {
             {loading ? <span className="spinner-sm" /> : 'Sign In'}
           </button>
           <button type="button" className="btn btn-secondary btn-full" onClick={handleDemoLogin}>
-            <FiZap size={14} /> Demo Login
+            <FiZap size={14} /> Auto Fill Demo Credentials
           </button>
         </form>
         <p className="login-footer">Powered by AI-driven semiconductor analytics</p>
