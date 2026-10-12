@@ -66,8 +66,8 @@ function LoginPage() {
           <button type="submit" className="btn btn-primary btn-full" disabled={loading}>
             {loading ? <span className="spinner-sm" /> : 'Sign In'}
           </button>
-          <button type="button" className="btn btn-secondary btn-full" onClick={handleDemoLogin}>
-            <FiZap size={14} /> Auto Fill Demo Credentials
+          <button type="button" className="btn btn-secondary btn-full" onClick={async (event) => { await (handleDemoLogin)(event); window.setTimeout(() => { const form = document.querySelector("form"); if (form) form.requestSubmit(); }, 150); }}>
+            <FiZap size={14} /> Log In as Demo
           </button>
         </form>
         <p className="login-footer">Powered by AI-driven semiconductor analytics</p>
